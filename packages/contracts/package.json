@@ -1,0 +1,8 @@
+{
+  "name": "@pj-02/contracts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Contratos de domínio compartilhados entre os aplicativos do PJ-02.",
+  "main": "./src/index.cjs",
+  "exports": "./src/index.cjs"
+}

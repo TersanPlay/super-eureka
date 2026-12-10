@@ -1,0 +1,23 @@
+{
+  "name": "sistema-gestao-escolar-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend do Sistema de Gestão Escolar",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node src/server.js"
+  },
+  "dependencies": {
+    "@pj-02/contracts": "1.0.0",
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^9.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^18.0.10",
+    "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.0",
+    "pdfkit": "^0.21.0",
+    "socket.io": "^4.8.3"
+  }
+}

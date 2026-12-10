@@ -1,0 +1,21 @@
+# Node.js dependencies and generated output
+node_modules/
+**/node_modules/
+**/.next/
+**/out/
+**/dist/
+coverage/
+
+# Local secrets and configuration
+.env
+.env.*
+!.env.example
+
+# Local databases and logs
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# Local tooling metadata
+.qoder/

@@ -1,0 +1,30 @@
+{
+  "name": "pj-02-monorepo",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently --kill-others-on-fail --names API,WEB --prefix-colors blue,green \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "start": "concurrently --kill-others-on-fail --names API,WEB --prefix-colors blue,green \"npm:start:backend\" \"npm:start:frontend\"",
+    "build": "npm --workspace apps/frontend run build",
+    "lint": "npm --workspace apps/frontend run lint",
+    "dev:backend": "npm --workspace apps/backend run dev",
+    "start:backend": "npm --workspace apps/backend run start",
+    "dev:frontend": "npm --workspace apps/frontend run dev",
+    "start:frontend": "npm --workspace apps/frontend run start",
+    "build:frontend": "npm --workspace apps/frontend run build",
+    "lint:frontend": "npm --workspace apps/frontend run lint"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  },
+  "overrides": {
+    "qs": "^6.16.2",
+    "ws": "^8.23.1"
+  }
+}
