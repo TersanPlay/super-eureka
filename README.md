@@ -12,6 +12,12 @@ Aplicação web para apoiar a gestão acadêmica, pedagógica e administrativa d
 
 Os perfis disponíveis são `admin`, `coordenacao`, `professor`, `aluno` e `responsavel`.
 
+## Capturas de tela
+
+Painel de gerenciamento dos Códigos de Recuperação Offline:
+
+![Painel de Códigos de Recuperação Offline](docs/screenshot-recuperacao-offline.png)
+
 ## Estrutura do repositório
 
 ```text
