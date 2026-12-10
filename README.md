@@ -14,34 +14,52 @@ Os perfis disponíveis são `admin`, `coordenacao`, `professor`, `aluno` e `resp
 
 ## Capturas de tela
 
-As imagens abaixo mostram as principais áreas da aplicação.
+As telas estão agrupadas por fluxo. Selecione uma imagem para abri-la em tamanho original.
 
-### Visão geral e gestão
+### Aplicação pública e acesso
 
-<p align="center">
-  <img src="docs/screenshots/landing.png" width="49%" alt="Página inicial do EduGestão" />
-  <img src="docs/screenshots/dashboard.png" width="49%" alt="Dashboard com indicadores escolares" />
-</p>
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <p align="center"><strong>Landing page</strong></p>
+      <a href="docs/screenshots/landing.png"><img src="docs/screenshots/landing.png" width="100%" alt="Página inicial do EduGestão" /></a>
+    </td>
+    <td width="50%" valign="top">
+      <p align="center"><strong>Login</strong></p>
+      <a href="docs/screenshots/login.png"><img src="docs/screenshots/login.png" width="100%" alt="Tela de login" /></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <p align="center"><strong>Cadastro</strong></p>
+      <a href="docs/screenshots/registration.png"><img src="docs/screenshots/registration.png" width="100%" alt="Tela de criação de conta" /></a>
+    </td>
+    <td width="50%" valign="top">
+      <p align="center"><strong>Recuperação de senha com CRO</strong></p>
+      <a href="docs/screenshots/password-recovery-cro.png"><img src="docs/screenshots/password-recovery-cro.png" width="100%" alt="Formulário de recuperação de senha por código offline" /></a>
+    </td>
+  </tr>
+</table>
 
-### Acesso e cadastro
+### Gestão da escola
 
-<p align="center">
-  <img src="docs/screenshots/login.png" width="49%" alt="Tela de login" />
-  <img src="docs/screenshots/registration.png" width="49%" alt="Tela de criação de conta" />
-</p>
-
-### Conta e recuperação de senha
-
-<p align="center">
-  <img src="docs/screenshots/profile.png" width="49%" alt="Página Meu Perfil" />
-  <img src="docs/screenshots/password-recovery-cro.png" width="49%" alt="Formulário para recuperação de senha com CRO" />
-</p>
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <p align="center"><strong>Dashboard</strong></p>
+      <a href="docs/screenshots/dashboard.png"><img src="docs/screenshots/dashboard.png" width="100%" alt="Dashboard com indicadores escolares" /></a>
+    </td>
+    <td width="50%" valign="top">
+      <p align="center"><strong>Meu Perfil</strong></p>
+      <a href="docs/screenshots/profile.png"><img src="docs/screenshots/profile.png" width="100%" alt="Página Meu Perfil com dados da conta e segurança" /></a>
+    </td>
+  </tr>
+</table>
 
 ### Design System
 
-<p align="center">
-  <img src="docs/screenshots/design-system.png" width="80%" alt="Página Design System com tokens e padrões visuais" />
-</p>
+<p align="center"><strong>Tokens, componentes e padrões de interface</strong></p>
+<p align="center"><a href="docs/screenshots/design-system.png"><img src="docs/screenshots/design-system.png" width="80%" alt="Página Design System com tokens de cor e padrões visuais" /></a></p>
 
 ## Estrutura do repositório
 
