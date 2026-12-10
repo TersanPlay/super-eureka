@@ -14,9 +14,34 @@ Os perfis disponíveis são `admin`, `coordenacao`, `professor`, `aluno` e `resp
 
 ## Capturas de tela
 
-Painel de gerenciamento dos Códigos de Recuperação Offline:
+As imagens abaixo mostram as principais áreas da aplicação.
 
-![Painel de Códigos de Recuperação Offline](docs/screenshot-recuperacao-offline.png)
+### Visão geral e gestão
+
+<p align="center">
+  <img src="docs/screenshots/landing.png" width="49%" alt="Página inicial do EduGestão" />
+  <img src="docs/screenshots/dashboard.png" width="49%" alt="Dashboard com indicadores escolares" />
+</p>
+
+### Acesso e cadastro
+
+<p align="center">
+  <img src="docs/screenshots/login.png" width="49%" alt="Tela de login" />
+  <img src="docs/screenshots/registration.png" width="49%" alt="Tela de criação de conta" />
+</p>
+
+### Conta e recuperação de senha
+
+<p align="center">
+  <img src="docs/screenshots/profile.png" width="49%" alt="Página Meu Perfil" />
+  <img src="docs/screenshots/password-recovery-cro.png" width="49%" alt="Formulário para recuperação de senha com CRO" />
+</p>
+
+### Design System
+
+<p align="center">
+  <img src="docs/screenshots/design-system.png" width="80%" alt="Página Design System com tokens e padrões visuais" />
+</p>
 
 ## Estrutura do repositório
 
