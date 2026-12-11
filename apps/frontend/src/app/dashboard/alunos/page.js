@@ -9,19 +9,18 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
+import { Drawer } from '@/components/ui/Drawer';
 import { Badge } from '@/components/ui/Badge';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterPanel } from '@/components/ui/FilterPanel';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { formatDate, classNames } from '@/lib/utils';
+import { formatDate } from '@/lib/utils';
 import {
   UserCheck,
   Search,
   Plus,
   Pencil,
-  Eye,
-  Trash2,
   BookOpen,
   Calendar,
 } from 'lucide-react';
@@ -38,7 +37,8 @@ export default function AlunosPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
 
-  const [profileModal, setProfileModal] = useState(false);
+  const [profileDrawerOpen, setProfileDrawerOpen] = useState(false);
+  const [profileDrawerMode, setProfileDrawerMode] = useState('profile');
   const [profileData, setProfileData] = useState(null);
   const [profileLoading, setProfileLoading] = useState(false);
 
@@ -69,8 +69,25 @@ export default function AlunosPage() {
   }, []);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    let active = true;
+    const load = async () => {
+      try {
+        const [studentsData, classesData] = await Promise.all([
+          api.get('/students'),
+          api.get('/classes'),
+        ]);
+        if (!active) return;
+        setStudents(Array.isArray(studentsData) ? studentsData : []);
+        setClasses(Array.isArray(classesData) ? classesData : []);
+      } catch (err) {
+        if (active) alert(err.message || 'Erro ao carregar dados');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    load();
+    return () => { active = false; };
+  }, []);
 
   const openCreate = () => {
     setEditingStudent(null);
@@ -79,17 +96,20 @@ export default function AlunosPage() {
   };
 
   const openEdit = (student) => {
-    setEditingStudent(student);
+    const studentToEdit = student || profileData;
+    if (!studentToEdit) return;
+
+    setEditingStudent(studentToEdit);
     setForm({
-      name: student.name || '',
-      email: student.email || '',
+      name: studentToEdit.name || '',
+      email: studentToEdit.email || '',
       password: '',
-      enrollment: student.enrollment || '',
-      birth_date: student.birth_date ? student.birth_date.slice(0, 10) : '',
-      class_id: student.class_id || '',
-      guardian_id: student.guardian_id || '',
+      enrollment: studentToEdit.enrollment || '',
+      birth_date: studentToEdit.birth_date ? studentToEdit.birth_date.slice(0, 10) : '',
+      class_id: studentToEdit.class_id || '',
+      guardian_id: studentToEdit.guardian_id || '',
     });
-    setModalOpen(true);
+    setProfileDrawerMode('edit');
   };
 
   const handleSave = async () => {
@@ -128,7 +148,22 @@ export default function AlunosPage() {
         });
         alert('Aluno criado com sucesso!');
       }
-      setModalOpen(false);
+      if (editingStudent && profileDrawerMode === 'edit') {
+        const updatedClassName = classes.find((classItem) => String(classItem.id) === String(form.class_id))?.name || 'Sem turma';
+        setProfileData((current) => current ? {
+          ...current,
+          name: form.name,
+          email: form.email,
+          enrollment: form.enrollment,
+          birth_date: form.birth_date,
+          class_id: form.class_id ? parseInt(form.class_id) : null,
+          class_name: updatedClassName,
+        } : current);
+        setProfileDrawerMode('profile');
+        setEditingStudent(null);
+      } else {
+        setModalOpen(false);
+      }
       fetchData();
     } catch (err) {
       alert(err.message || 'Erro ao salvar aluno');
@@ -137,7 +172,10 @@ export default function AlunosPage() {
 
   const openProfile = async (student) => {
     setProfileLoading(true);
-    setProfileModal(true);
+    setProfileData(null);
+    setProfileDrawerMode('profile');
+    setEditingStudent(null);
+    setProfileDrawerOpen(true);
     try {
       const [gradesRes, attendanceRes] = await Promise.all([
         api.get(`/students/${student.id}/grades`).catch(() => []),
@@ -184,29 +222,6 @@ export default function AlunosPage() {
         </Badge>
       ),
     },
-    {
-      key: 'actions',
-      label: 'Ações',
-      className: 'text-right',
-      render: (_, row) => (
-        <div className="flex items-center justify-end gap-2">
-          <button
-            onClick={() => openEdit(row)}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-primary hover:bg-primary/10 transition-colors"
-            title="Editar"
-          >
-            <Pencil className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => openProfile(row)}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-accent hover:bg-accent/10 transition-colors"
-            title="Ver Perfil"
-          >
-            <Eye className="w-4 h-4" />
-          </button>
-        </div>
-      ),
-    },
   ];
 
   return (
@@ -232,20 +247,20 @@ export default function AlunosPage() {
 
       {/* Tabela */}
       <Card className="px-5 py-5">
-        <DataTable columns={columns} data={filteredStudents} loading={loading} />
+        <DataTable columns={columns} data={filteredStudents} loading={loading} onRowClick={openProfile} />
       </Card>
 
       {/* Modal Criar/Editar */}
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingStudent ? 'Editar Aluno' : 'Novo Aluno'}
+        title="Novo Aluno"
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="ghost" onClick={() => setModalOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={handleSave}>{editingStudent ? 'Salvar' : 'Criar'}</Button>
+            <Button onClick={handleSave}>Criar</Button>
           </div>
         }
       >
@@ -261,6 +276,7 @@ export default function AlunosPage() {
             type="email"
             value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
+            emailExcludeUserId={editingStudent?.user_id}
             required
           />
           {!editingStudent && (
@@ -298,35 +314,60 @@ export default function AlunosPage() {
         </div>
       </Modal>
 
-      {/* Modal Perfil */}
-      <Modal
-        isOpen={profileModal}
-        onClose={() => setProfileModal(false)}
-        title="Perfil do Aluno"
-        size="lg"
+      {/* Painel lateral do perfil do aluno */}
+      <Drawer
+        isOpen={profileDrawerOpen}
+        onClose={() => setProfileDrawerOpen(false)}
+        title={profileDrawerMode === 'edit' ? 'Editar aluno' : profileData?.name ? `Perfil de ${profileData.name}` : 'Perfil do Aluno'}
+        footer={profileDrawerMode === 'edit' ? (
+          <div className="flex justify-end gap-3">
+            <Button variant="ghost" onClick={() => { setProfileDrawerMode('profile'); setEditingStudent(null); }}>
+              Cancelar
+            </Button>
+            <Button onClick={handleSave}>Salvar alterações</Button>
+          </div>
+        ) : profileData ? (
+          <div className="flex justify-end">
+            <Button icon={Pencil} onClick={() => openEdit(profileData)}>Editar aluno</Button>
+          </div>
+        ) : null}
       >
-        {profileLoading ? (
+        {profileDrawerMode === 'edit' ? (
+          <div className="space-y-5">
+            <Input label="Nome" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+            <Input label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} emailExcludeUserId={editingStudent?.user_id} required />
+            <Input label="Matrícula" value={form.enrollment} onChange={(e) => setForm({ ...form, enrollment: e.target.value })} />
+            <Input label="Data de Nascimento" type="date" value={form.birth_date} onChange={(e) => setForm({ ...form, birth_date: e.target.value })} />
+            <Select
+              label="Turma"
+              value={form.class_id}
+              onChange={(e) => setForm({ ...form, class_id: e.target.value })}
+              options={[{ value: '', label: 'Sem turma' }, ...classes.map((classItem) => ({ value: String(classItem.id), label: classItem.name }))]}
+            />
+            <Input label="ID Responsável (opcional)" type="number" value={form.guardian_id} onChange={(e) => setForm({ ...form, guardian_id: e.target.value })} />
+          </div>
+        ) : profileLoading ? (
           <div className="flex items-center justify-center py-12">
             <LoadingSpinner size="lg" />
           </div>
         ) : profileData ? (
-          <div className="space-y-6">
-            <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-full bg-primary text-white flex items-center justify-center text-xl font-bold">
+          <div className="space-y-5 sm:space-y-6">
+            <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
+              <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-xl font-bold text-white sm:size-16">
                 {profileData.name?.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
               </div>
-              <div>
+              <div className="min-w-0">
                 <h3 className="text-lg font-semibold text-gray-900">{profileData.name}</h3>
-                <p className="text-sm text-gray-500">{profileData.email}</p>
-                <div className="flex items-center gap-2 mt-1">
+                <p className="break-all text-sm text-gray-500">{profileData.email}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   <Badge variant="info">{profileData.class_name || 'Sem turma'}</Badge>
                   <Badge variant="neutral">Matrícula: {profileData.enrollment || '-'}</Badge>
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Card title="Notas" icon={BookOpen} className="px-4">
+            <div className="grid grid-cols-1 gap-5 sm:gap-6">
+              <Card title="Notas" icon={BookOpen} className="px-3 sm:px-4">
                 {profileData.grades.length > 0 ? (
                   <div className="space-y-2 max-h-64 overflow-y-auto">
                     {profileData.grades.map((g) => (
@@ -347,7 +388,7 @@ export default function AlunosPage() {
                 )}
               </Card>
 
-              <Card title="Frequência" icon={Calendar} className="px-4">
+              <Card title="Frequência" icon={Calendar} className="px-3 sm:px-4">
                 {profileData.attendance.length > 0 ? (
                   <div className="space-y-2 max-h-64 overflow-y-auto">
                     {profileData.attendance.map((a) => (
@@ -382,7 +423,7 @@ export default function AlunosPage() {
         ) : (
           <EmptyState title="Erro" description="Não foi possível carregar o perfil." />
         )}
-      </Modal>
+      </Drawer>
     </div>
   );
 }

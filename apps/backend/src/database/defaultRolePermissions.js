@@ -25,12 +25,6 @@ const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
     ['manage_grades', 0], ['manage_attendance', 0], ['manage_announcements', 0],
     ['manage_messages', 1], ['view_reports', 0], ['manage_permissions', 0],
   ],
-  [USER_ROLES.RESPONSAVEL]: [
-    ['manage_users', 0], ['manage_settings', 0], ['manage_classes', 0],
-    ['manage_subjects', 0], ['manage_students', 0], ['manage_teachers', 0],
-    ['manage_grades', 0], ['manage_attendance', 0], ['manage_announcements', 0],
-    ['manage_messages', 1], ['view_reports', 0], ['manage_permissions', 0],
-  ],
 });
 
 function seedDefaultRolePermissions(db) {

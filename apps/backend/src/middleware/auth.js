@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const db = require('../database/connection');
+const { USER_ROLES } = require('@pj-02/contracts');
 
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET || Buffer.byteLength(JWT_SECRET, 'utf8') < 32) {
@@ -30,11 +31,14 @@ function auth(req, res, next) {
     if (!Number.isInteger(Number(decoded.id))) {
       return res.status(401).json({ error: 'Token inválido ou expirado' });
     }
-    const user = db.prepare('SELECT id, email, role, name, active, session_version FROM users WHERE id = ?').get(decoded.id);
-    if (!user || !user.active || decoded.sv !== user.session_version || decoded.role !== user.role) {
+    const user = db.prepare('SELECT id, email, role, name, active, session_version, must_change_password, deleted_at FROM users WHERE id = ?').get(decoded.id);
+    if (!user || !user.active || user.deleted_at || user.role === USER_ROLES.ARCHIVED || decoded.sv !== user.session_version || decoded.role !== user.role) {
       return res.status(401).json({ error: 'Conta indisponível' });
     }
     req.user = user;
+    if (user.must_change_password && !['/me', '/change-password'].includes(req.path)) {
+      return res.status(403).json({ error: 'Altere sua senha temporária antes de continuar.', code: 'PASSWORD_CHANGE_REQUIRED' });
+    }
     next();
   } catch (err) {
     return res.status(401).json({ error: 'Token inválido ou expirado' });

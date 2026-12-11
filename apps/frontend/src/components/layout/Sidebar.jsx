@@ -49,6 +49,7 @@ const menuItems = [
   { key: '/dashboard/relatorios', label: 'Relatórios', icon: PieChart, category: 'Gestão' },
   { key: '/dashboard/avisos', label: 'Avisos', icon: Bell, category: 'Gestão' },
   { key: '/dashboard/mensagens', label: 'Mensagens', icon: MessageSquare, category: 'Gestão' },
+  { key: '/dashboard/usuarios', label: 'Usuários', icon: UserCheck, category: 'Gestão', permission: 'manage_users' },
   { key: '/dashboard/recuperacao', label: 'Códigos de Recuperação', icon: KeyRound, category: 'Gestão' },
   { key: '/dashboard/configuracoes', label: 'Configurações', icon: Settings, category: 'Gestão' },
   { key: '/dashboard/design-system', label: 'Design System', icon: Palette, category: 'Gestão', adminOnly: true },
@@ -56,9 +57,10 @@ const menuItems = [
 
 export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }) {
   const pathname = usePathname();
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const visibleMenuItems = menuItems.filter((item) => (
-    !item.adminOnly || ['admin', 'coordenacao'].includes(user?.role)
+    (!item.adminOnly || ['admin', 'coordenacao'].includes(user?.role))
+    && (!item.permission || user?.role === 'admin' || hasPermission(item.permission))
   ));
 
   useEffect(() => {

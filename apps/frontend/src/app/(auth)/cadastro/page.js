@@ -14,7 +14,6 @@ import { GlassInput } from '@/components/glass/GlassInput';
 const { REGISTRATION_ROLES, USER_ROLES } = contracts;
 const REGISTRATION_ROLE_LABELS = {
   [USER_ROLES.ALUNO]: 'Aluno',
-  [USER_ROLES.RESPONSAVEL]: 'Responsável',
   [USER_ROLES.PROFESSOR]: 'Professor',
 };
 
@@ -155,6 +154,7 @@ export default function CadastroPage() {
                   required
                   value={formData.email}
                   onChange={handleChange}
+                  emailCheckDuplicate
                   placeholder="seu@email.com"
                   className="pl-10"
                   autoComplete="email"

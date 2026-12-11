@@ -85,7 +85,15 @@ router.get('/:id/subjects', (req, res) => {
       LEFT JOIN users u ON cs.teacher_id = u.id 
       WHERE cs.class_id = ?
     `).all(req.params.id);
-    res.json(subjects);
+    const profiles = db.prepare(`
+      SELECT l.id, l.class_id, l.subject_id, t.user_id AS teacher_id, t.id AS teacher_profile_id,
+        t.name AS teacher_name, s.name AS subject_name, s.code, COALESCE(l.workload,s.workload) AS workload
+      FROM teacher_academic_links l
+      JOIN teachers t ON t.id = l.teacher_id
+      JOIN subjects s ON s.id = l.subject_id
+      WHERE l.class_id = ? AND l.status = 'active' AND t.user_id IS NULL
+    `).all(req.params.id);
+    res.json([...subjects, ...profiles]);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

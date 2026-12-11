@@ -2,22 +2,26 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 
 export default function DashboardLayout({ children }) {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, user } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     if (!loading && !isAuthenticated) {
       router.replace('/login');
+    } else if (!loading && isAuthenticated && user?.must_change_password && pathname !== '/dashboard/perfil') {
+      router.replace('/dashboard/perfil?senhaTemporaria=1');
     }
-  }, [loading, isAuthenticated, router]);
+  }, [loading, isAuthenticated, router, user?.must_change_password, pathname]);
 
   if (loading) {
     return (
@@ -29,6 +33,10 @@ export default function DashboardLayout({ children }) {
 
   if (!isAuthenticated) {
     return null;
+  }
+
+  if (user?.must_change_password && pathname !== '/dashboard/perfil') {
+    return <div className="flex min-h-screen items-center justify-center bg-bg"><LoadingSpinner size="xl" /></div>;
   }
 
   return (

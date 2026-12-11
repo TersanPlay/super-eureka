@@ -13,9 +13,6 @@ const managers = requireRole(...MANAGEMENT_ROLES);
 function canViewStudent(user, student) {
   if (MANAGEMENT_ROLES.includes(user.role)) return true;
   if (user.role === USER_ROLES.ALUNO) return Number(student.user_id) === Number(user.id);
-  if (user.role === USER_ROLES.RESPONSAVEL) {
-    return Boolean(db.prepare('SELECT 1 FROM guardians WHERE id = ? AND user_id = ?').get(student.guardian_id, user.id));
-  }
   if (user.role === USER_ROLES.PROFESSOR) {
     return Boolean(db.prepare('SELECT 1 FROM class_subjects WHERE class_id = ? AND teacher_id = ?').get(student.class_id, user.id));
   }

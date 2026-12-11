@@ -1,28 +1,25 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '@/lib/api';
 import { Card } from '@/components/ui/Card';
 import { DataTable } from '@/components/ui/DataTable';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
-import { Modal } from '@/components/ui/Modal';
+import { Drawer } from '@/components/ui/Drawer';
 import { Badge } from '@/components/ui/Badge';
+import { Tabs } from '@/components/ui/Tabs';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterPanel } from '@/components/ui/FilterPanel';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { formatDate, classNames } from '@/lib/utils';
 import {
-  Users,
   Search,
   Plus,
   Pencil,
   Trash2,
   BookOpen,
   UserCheck,
-  X,
 } from 'lucide-react';
 
 export default function TurmasPage() {
@@ -32,14 +29,16 @@ export default function TurmasPage() {
   const [yearFilter, setYearFilter] = useState('');
   const [periodFilter, setPeriodFilter] = useState('');
 
-  const [modalOpen, setModalOpen] = useState(false);
+  const [classDrawerOpen, setClassDrawerOpen] = useState(false);
+  const [drawerMode, setDrawerMode] = useState('create');
   const [editingClass, setEditingClass] = useState(null);
+  const [selectedClass, setSelectedClass] = useState(null);
+  const [activeDetailsTab, setActiveDetailsTab] = useState('subjects');
+  const detailRequestId = useRef(0);
 
-  const [studentsModal, setStudentsModal] = useState(false);
   const [classStudents, setClassStudents] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(false);
 
-  const [subjectsModal, setSubjectsModal] = useState(false);
   const [classSubjects, setClassSubjects] = useState([]);
   const [subjectsLoading, setSubjectsLoading] = useState(false);
 
@@ -68,21 +67,26 @@ export default function TurmasPage() {
   }, [fetchClasses]);
 
   const openCreate = () => {
+    setDrawerMode('create');
     setEditingClass(null);
+    setSelectedClass(null);
     setForm({ name: '', grade: '', year: '', period: 'Manhã', max_students: 40 });
-    setModalOpen(true);
+    setClassDrawerOpen(true);
   };
 
   const openEdit = (cls) => {
-    setEditingClass(cls);
+    const classToEdit = cls || selectedClass;
+    if (!classToEdit) return;
+    setDrawerMode('edit');
+    setEditingClass(classToEdit);
     setForm({
-      name: cls.name || '',
-      grade: cls.grade || '',
-      year: cls.year || '',
-      period: cls.period || 'Manhã',
-      max_students: cls.max_students || 40,
+      name: classToEdit.name || '',
+      grade: classToEdit.grade || '',
+      year: classToEdit.year || '',
+      period: classToEdit.period || 'Manhã',
+      max_students: classToEdit.max_students || 40,
     });
-    setModalOpen(true);
+    setClassDrawerOpen(true);
   };
 
   const handleSave = async () => {
@@ -94,7 +98,7 @@ export default function TurmasPage() {
         await api.post('/classes', form);
         alert('Turma criada com sucesso!');
       }
-      setModalOpen(false);
+      setClassDrawerOpen(false);
       fetchClasses();
     } catch (err) {
       alert(err.message || 'Erro ao salvar turma');
@@ -106,36 +110,46 @@ export default function TurmasPage() {
     try {
       await api.delete(`/classes/${id}`);
       alert('Turma excluída com sucesso!');
+      setClassDrawerOpen(false);
+      setSelectedClass(null);
       fetchClasses();
     } catch (err) {
       alert(err.message || 'Erro ao excluir turma');
     }
   };
 
-  const openStudents = async (cls) => {
+  const openClassDetails = async (cls) => {
+    const requestId = detailRequestId.current + 1;
+    detailRequestId.current = requestId;
+    setSelectedClass(cls);
+    setActiveDetailsTab('subjects');
+    setDrawerMode('details');
+    setEditingClass(null);
+    setClassStudents([]);
+    setClassSubjects([]);
     setStudentsLoading(true);
-    setStudentsModal(true);
-    try {
-      const data = await api.get(`/classes/${cls.id}/students`);
-      setClassStudents(Array.isArray(data) ? data : []);
-    } catch (err) {
-      alert(err.message || 'Erro ao carregar alunos');
-    } finally {
-      setStudentsLoading(false);
-    }
-  };
-
-  const openSubjects = async (cls) => {
     setSubjectsLoading(true);
-    setSubjectsModal(true);
-    try {
-      const data = await api.get(`/classes/${cls.id}/subjects`);
-      setClassSubjects(Array.isArray(data) ? data : []);
-    } catch (err) {
-      alert(err.message || 'Erro ao carregar disciplinas');
-    } finally {
-      setSubjectsLoading(false);
+    setClassDrawerOpen(true);
+
+    const [studentsResult, subjectsResult] = await Promise.allSettled([
+      api.get(`/classes/${cls.id}/students`),
+      api.get(`/classes/${cls.id}/subjects`),
+    ]);
+
+    if (detailRequestId.current !== requestId) return;
+
+    if (studentsResult.status === 'fulfilled') {
+      setClassStudents(Array.isArray(studentsResult.value) ? studentsResult.value : []);
+    } else {
+      alert(studentsResult.reason?.message || 'Erro ao carregar alunos');
     }
+    if (subjectsResult.status === 'fulfilled') {
+      setClassSubjects(Array.isArray(subjectsResult.value) ? subjectsResult.value : []);
+    } else {
+      alert(subjectsResult.reason?.message || 'Erro ao carregar disciplinas');
+    }
+    setStudentsLoading(false);
+    setSubjectsLoading(false);
   };
 
   const filteredClasses = classes.filter((c) => {
@@ -160,43 +174,6 @@ export default function TurmasPage() {
         <Badge variant={val === 1 || val === true ? 'success' : 'danger'}>
           {val === 1 || val === true ? 'Ativa' : 'Inativa'}
         </Badge>
-      ),
-    },
-    {
-      key: 'actions',
-      label: 'Ações',
-      className: 'text-right',
-      render: (_, row) => (
-        <div className="flex items-center justify-end gap-2">
-          <button
-            onClick={() => openEdit(row)}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-primary hover:bg-primary/10 transition-colors"
-            title="Editar"
-          >
-            <Pencil className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => openStudents(row)}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-accent hover:bg-accent/10 transition-colors"
-            title="Ver Alunos"
-          >
-            <UserCheck className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => openSubjects(row)}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-purple-600 hover:bg-purple-50 transition-colors"
-            title="Ver Disciplinas"
-          >
-            <BookOpen className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => handleDelete(row.id)}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-danger hover:bg-red-50 transition-colors"
-            title="Excluir"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
       ),
     },
   ];
@@ -235,135 +212,111 @@ export default function TurmasPage() {
 
       {/* Tabela */}
       <Card className="px-5 py-5">
-        <DataTable columns={columns} data={filteredClasses} loading={loading} />
+        <DataTable columns={columns} data={filteredClasses} loading={loading} onRowClick={openClassDetails} />
       </Card>
 
-      {/* Modal Criar/Editar */}
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editingClass ? 'Editar Turma' : 'Nova Turma'}
+      {/* Painel lateral de detalhes, criação e edição */}
+      <Drawer
+        isOpen={classDrawerOpen}
+        onClose={() => setClassDrawerOpen(false)}
+        title={drawerMode === 'details' ? selectedClass?.name || 'Detalhes da Turma' : drawerMode === 'edit' ? 'Editar Turma' : 'Nova Turma'}
         footer={
-          <div className="flex justify-end gap-3">
-            <Button variant="ghost" onClick={() => setModalOpen(false)}>
-              Cancelar
-            </Button>
-            <Button onClick={handleSave}>{editingClass ? 'Salvar' : 'Criar'}</Button>
-          </div>
+          drawerMode === 'details' ? (
+            <div className="flex flex-wrap justify-between gap-3">
+              <Button variant="destructive" icon={Trash2} onClick={() => handleDelete(selectedClass.id)}>
+                Excluir turma
+              </Button>
+              <Button icon={Pencil} onClick={() => openEdit(selectedClass)}>
+                Editar turma
+              </Button>
+            </div>
+          ) : (
+            <div className="flex justify-end gap-3">
+              <Button variant="ghost" onClick={() => setClassDrawerOpen(false)}>
+                Cancelar
+              </Button>
+              <Button onClick={handleSave}>{drawerMode === 'edit' ? 'Salvar' : 'Criar'}</Button>
+            </div>
+          )
         }
       >
-        <div className="space-y-4">
-          <Input
-            label="Nome"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            required
-          />
-          <Input
-            label="Série"
-            value={form.grade}
-            onChange={(e) => setForm({ ...form, grade: e.target.value })}
-            required
-          />
-          <Input
-            label="Ano Letivo"
-            type="number"
-            value={form.year}
-            onChange={(e) => setForm({ ...form, year: e.target.value })}
-            required
-          />
-          <Select
-            label="Período"
-            value={form.period}
-            onChange={(e) => setForm({ ...form, period: e.target.value })}
-            options={[
+        {drawerMode === 'details' && selectedClass ? (
+          <div className="space-y-6">
+            <section aria-labelledby="class-summary-heading">
+              <h3 id="class-summary-heading" className="mb-3 text-sm font-semibold text-foreground">Informações da turma</h3>
+              <dl className="grid grid-cols-2 gap-3">
+                {[
+                  ['Série', selectedClass.grade || '—'],
+                  ['Ano letivo', selectedClass.year || '—'],
+                  ['Período', selectedClass.period || '—'],
+                  ['Limite de alunos', selectedClass.max_students ?? '—'],
+                  ['Situação', selectedClass.active === 1 || selectedClass.active === true ? 'Ativa' : 'Inativa'],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-xl border border-border bg-muted/40 p-3">
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd className="mt-1 text-sm font-medium text-foreground">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <Tabs
+              tabs={[
+                { key: 'subjects', label: `Disciplinas (${subjectsLoading ? '…' : classSubjects.length})`, icon: BookOpen },
+                { key: 'students', label: `Alunos (${studentsLoading ? '…' : classStudents.length})`, icon: UserCheck },
+              ]}
+              activeTab={activeDetailsTab}
+              onChange={setActiveDetailsTab}
+            />
+
+            {activeDetailsTab === 'subjects' ? (
+              <section aria-label="Disciplinas vinculadas" className="space-y-3">
+                {subjectsLoading ? <div className="flex justify-center py-8"><LoadingSpinner /></div> : classSubjects.length ? (
+                  <div className="divide-y divide-border rounded-xl border border-border">
+                    {classSubjects.map((subject) => (
+                      <div key={subject.id} className="flex items-start justify-between gap-3 p-3 sm:p-4">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-foreground">{subject.subject_name}</p>
+                          <p className="mt-1 text-xs text-muted-foreground">{subject.code || 'Sem código'}{subject.workload ? ` · ${subject.workload}h` : ''}</p>
+                        </div>
+                        <p className="shrink-0 text-right text-xs text-muted-foreground">{subject.teacher_name || 'Sem professor'}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">Nenhuma disciplina vinculada a esta turma.</p>}
+              </section>
+            ) : (
+              <section aria-label="Alunos matriculados" className="space-y-3">
+                {studentsLoading ? <div className="flex justify-center py-8"><LoadingSpinner /></div> : classStudents.length ? (
+                  <div className="divide-y divide-border rounded-xl border border-border">
+                    {classStudents.map((student) => (
+                      <div key={student.id} className="flex min-w-0 items-center justify-between gap-3 p-3 sm:p-4">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-foreground">{student.name}</p>
+                          <p className="truncate text-xs text-muted-foreground">{student.email || 'Sem e-mail'}</p>
+                        </div>
+                        <p className="shrink-0 text-right text-xs text-muted-foreground">{student.enrollment || 'Sem matrícula'}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">Nenhum aluno matriculado nesta turma.</p>}
+              </section>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <Input label="Nome" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+            <Input label="Série" value={form.grade} onChange={(e) => setForm({ ...form, grade: e.target.value })} required />
+            <Input label="Ano Letivo" type="number" value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value })} required />
+            <Select label="Período" value={form.period} onChange={(e) => setForm({ ...form, period: e.target.value })} options={[
               { value: 'Manhã', label: 'Manhã' },
               { value: 'Tarde', label: 'Tarde' },
               { value: 'Noite', label: 'Noite' },
-            ]}
-          />
-          <Input
-            label="Máximo de Alunos"
-            type="number"
-            value={form.max_students}
-            onChange={(e) => setForm({ ...form, max_students: parseInt(e.target.value) || 40 })}
-          />
-        </div>
-      </Modal>
-
-      {/* Modal Alunos */}
-      <Modal
-        isOpen={studentsModal}
-        onClose={() => setStudentsModal(false)}
-        title="Alunos da Turma"
-        size="lg"
-      >
-        {studentsLoading ? (
-          <div className="flex items-center justify-center py-12">
-            <LoadingSpinner size="lg" />
+            ]} />
+            <Input label="Máximo de Alunos" type="number" value={form.max_students} onChange={(e) => setForm({ ...form, max_students: parseInt(e.target.value) || 40 })} />
           </div>
-        ) : classStudents.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Nome</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Email</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Matrícula</th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {classStudents.map((s) => (
-                  <tr key={s.id}>
-                    <td className="px-4 py-3 text-sm text-gray-900">{s.name}</td>
-                    <td className="px-4 py-3 text-sm text-gray-500">{s.email}</td>
-                    <td className="px-4 py-3 text-sm text-gray-500">{s.enrollment}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <EmptyState title="Nenhum aluno" description="Esta turma não possui alunos matriculados." />
         )}
-      </Modal>
-
-      {/* Modal Disciplinas */}
-      <Modal
-        isOpen={subjectsModal}
-        onClose={() => setSubjectsModal(false)}
-        title="Disciplinas da Turma"
-        size="lg"
-      >
-        {subjectsLoading ? (
-          <div className="flex items-center justify-center py-12">
-            <LoadingSpinner size="lg" />
-          </div>
-        ) : classSubjects.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Disciplina</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Código</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Professor</th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {classSubjects.map((s) => (
-                  <tr key={s.id}>
-                    <td className="px-4 py-3 text-sm text-gray-900">{s.subject_name}</td>
-                    <td className="px-4 py-3 text-sm text-gray-500">{s.code}</td>
-                    <td className="px-4 py-3 text-sm text-gray-500">{s.teacher_name || '-'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <EmptyState title="Nenhuma disciplina" description="Esta turma não possui disciplinas cadastradas." />
-        )}
-      </Modal>
+      </Drawer>
     </div>
   );
 }

@@ -31,7 +31,7 @@ function seedData() {
     ['Coordenação', 'coordenacao@escola.com', hashedPassword, USER_ROLES.COORDENACAO, null],
     ['Prof. João Silva', 'professor@escola.com', hashedPassword, USER_ROLES.PROFESSOR, null],
     ['Aluno Exemplo', 'aluno@escola.com', hashedPassword, USER_ROLES.ALUNO, null],
-    ['Responsável Exemplo', 'responsavel@escola.com', hashedPassword, USER_ROLES.RESPONSAVEL, null],
+    ['Conta arquivada - responsável', 'responsavel-arquivado@escola.invalid', hashedPassword, USER_ROLES.ARCHIVED, null],
     ['Prof. Maria Oliveira', 'maria.oliveira@escola.com', hashedPassword, USER_ROLES.PROFESSOR, null],
     ['Prof. Carlos Santos', 'carlos.santos@escola.com', hashedPassword, USER_ROLES.PROFESSOR, null],
     ['Prof. Ana Paula Lima', 'ana.lima@escola.com', hashedPassword, USER_ROLES.PROFESSOR, null],
@@ -45,12 +45,13 @@ function seedData() {
     ['Matheus Almeida', 'matheus.almeida@escola.com', hashedPassword, USER_ROLES.ALUNO, null],
     ['Sofia Ramos', 'sofia.ramos@escola.com', hashedPassword, USER_ROLES.ALUNO, null],
     ['Enzo Barros', 'enzo.barros@escola.com', hashedPassword, USER_ROLES.ALUNO, null],
-    ['José Costa', 'jose.costa@escola.com', hashedPassword, USER_ROLES.RESPONSAVEL, null],
-    ['Fernanda Lima', 'fernanda.lima@escola.com', hashedPassword, USER_ROLES.RESPONSAVEL, null],
-    ['Ricardo Souza', 'ricardo.souza@escola.com', hashedPassword, USER_ROLES.RESPONSAVEL, null],
+    ['Conta arquivada - José Costa', 'jose.costa-arquivado@escola.invalid', hashedPassword, USER_ROLES.ARCHIVED, null],
+    ['Conta arquivada - Fernanda Lima', 'fernanda.lima-arquivado@escola.invalid', hashedPassword, USER_ROLES.ARCHIVED, null],
+    ['Conta arquivada - Ricardo Souza', 'ricardo.souza-arquivado@escola.invalid', hashedPassword, USER_ROLES.ARCHIVED, null],
   ];
 
   for (const u of users) insertUser.run(...u);
+  db.prepare("UPDATE users SET active = 0 WHERE role = 'archived'").run();
 
   // 2. Insert classes
   const insertClass = db.prepare(`INSERT INTO classes (name, grade, year, period, max_students) VALUES (?, ?, ?, ?, ?)`);
@@ -207,7 +208,6 @@ function seedData() {
     VALUES (?, ?, ?, ?, ?, ?)
   `);
   const announcements = [
-    ['Reunião de Pais', 'Reunião de pais e responsáveis dia 30/04 às 19h.', 2, USER_ROLES.RESPONSAVEL, null, '2026-04-18 08:00:00'],
     ['Semana de Provas', 'Semana de avaliações bimestrais de 28/04 a 02/05.', 2, USER_ROLES.ALUNO, null, '2026-04-19 10:00:00'],
     ['Aviso - 6º Ano A', 'Lembrem-se de trazer o material de arte.', 3, USER_ROLES.ALUNO, 1, '2026-04-20 07:30:00'],
     ['Passeio Escolar', 'Passeio ao museu de história natural confirmado.', 2, USER_ROLES.ALUNO, 2, '2026-04-21 09:00:00'],

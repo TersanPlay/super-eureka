@@ -30,7 +30,10 @@ async function apiFetch(endpoint, options = {}) {
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.message || errorData.error || `Erro ${response.status}: ${response.statusText}`);
+      const error = new Error(errorData.message || errorData.error || `Erro ${response.status}: ${response.statusText}`);
+      error.fieldErrors = errorData.fieldErrors;
+      error.emailValidation = errorData.emailValidation;
+      throw error;
     }
 
     const contentType = response.headers.get('content-type');
@@ -49,8 +52,36 @@ async function apiFetch(endpoint, options = {}) {
 export const api = {
   get: (url) => apiFetch(url, { method: 'GET' }),
   post: (url, data) => apiFetch(url, { method: 'POST', body: JSON.stringify(data) }),
+  patch: (url, data) => apiFetch(url, { method: 'PATCH', body: JSON.stringify(data) }),
   put: (url, data) => apiFetch(url, { method: 'PUT', body: JSON.stringify(data) }),
-  delete: (url) => apiFetch(url, { method: 'DELETE' }),
+  delete: (url, data) => apiFetch(url, { method: 'DELETE', ...(data === undefined ? {} : { body: JSON.stringify(data) }) }),
+  upload: async (url, file) => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+    const response = await fetch(`${API_URL}${url}`, {
+      method: 'POST',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        'Content-Type': 'application/octet-stream',
+        'X-File-Type': file.type,
+        'X-File-Name': file.name,
+      },
+      body: file,
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || `Erro ${response.status}: ${response.statusText}`);
+    }
+    return response.json();
+  },
+  download: async (url) => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+    const response = await fetch(`${API_URL}${url}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || `Erro ${response.status}: ${response.statusText}`);
+    }
+    return response.blob();
+  },
 };
 
 export default apiFetch;

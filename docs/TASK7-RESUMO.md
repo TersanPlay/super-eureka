@@ -57,16 +57,16 @@ Acesse: `http://localhost:3000/dashboard/configuracoes`
 
 ## 📊 Perfis de Acesso
 
-| Permissão | Admin | Coordenação | Professor | Aluno | Responsável |
-|-----------|-------|-------------|-----------|-------|-------------|
-| manage_users | ✅ | ✅ | ❌ | ❌ | ❌ |
-| manage_settings | ✅ | ❌ | ❌ | ❌ | ❌ |
-| manage_classes | ✅ | ✅ | ❌ | ❌ | ❌ |
-| manage_grades | ✅ | ✅ | ✅ | ❌ | ❌ |
-| manage_attendance | ✅ | ✅ | ✅ | ❌ | ❌ |
-| manage_messages | ✅ | ✅ | ✅ | ✅ | ✅ |
-| view_reports | ✅ | ✅ | ✅ | ❌ | ❌ |
-| manage_permissions | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Permissão | Admin | Coordenação | Professor | Aluno |
+|-----------|-------|-------------|-----------|-------|
+| manage_users | ✅ | ✅ | ❌ | ❌ |
+| manage_settings | ✅ | ❌ | ❌ | ❌ |
+| manage_classes | ✅ | ✅ | ❌ | ❌ |
+| manage_grades | ✅ | ✅ | ✅ | ❌ |
+| manage_attendance | ✅ | ✅ | ✅ | ❌ |
+| manage_messages | ✅ | ✅ | ✅ | ✅ |
+| view_reports | ✅ | ✅ | ✅ | ❌ |
+| manage_permissions | ✅ | ❌ | ❌ | ❌ |
 
 ---
 

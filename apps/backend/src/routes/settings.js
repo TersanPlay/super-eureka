@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('../database/connection');
 const { auth, authorize } = require('../middleware/auth');
+const { requireValidEmail, normalizeEmail } = require('../services/emailValidation');
 const { MANAGEMENT_ROLES, USER_ROLES } = require('@pj-02/contracts');
 
 const router = express.Router();
@@ -49,12 +50,21 @@ router.get('/public', (req, res) => {
 router.use(auth);
 
 // Atualizar múltiplas configurações (apenas admin)
-router.put('/batch', authorize(USER_ROLES.ADMIN), (req, res) => {
+router.put('/batch', authorize(USER_ROLES.ADMIN), async (req, res) => {
   try {
     const { settings } = req.body;
     
     if (!settings || typeof settings !== 'object') {
       return res.status(400).json({ error: 'Formato inválido. Esperado: { settings: { key: value } }' });
+    }
+
+    if (Object.prototype.hasOwnProperty.call(settings, 'school_email')) {
+      const email = normalizeEmail(settings.school_email);
+      const current = db.prepare("SELECT setting_value FROM system_settings WHERE setting_key = 'school_email'").get()?.setting_value || '';
+      if (email && email !== normalizeEmail(current)) {
+        const validation = await requireValidEmail(db, email, { checkDuplicate: false });
+        settings.school_email = validation.email;
+      }
     }
     
     const updateStmt = db.prepare('UPDATE system_settings SET setting_value = ?, updated_at = CURRENT_TIMESTAMP WHERE setting_key = ?');
@@ -68,6 +78,7 @@ router.put('/batch', authorize(USER_ROLES.ADMIN), (req, res) => {
     const updated = db.prepare('SELECT * FROM system_settings ORDER BY category, setting_key').all();
     res.json({ message: 'Configurações atualizadas com sucesso', settings: updated });
   } catch (err) {
+    if (err.emailValidation) return res.status(err.status).json({ error: err.message, emailValidation: err.emailValidation });
     res.status(500).json({ error: err.message });
   }
 });
@@ -240,7 +251,7 @@ router.get('/:key', authorize(...MANAGEMENT_ROLES), (req, res) => {
 });
 
 // Atualizar configuração (apenas admin)
-router.put('/:key', authorize(USER_ROLES.ADMIN), (req, res) => {
+router.put('/:key', authorize(USER_ROLES.ADMIN), async (req, res) => {
   try {
     const { setting_value } = req.body;
     const setting = db.prepare('SELECT * FROM system_settings WHERE setting_key = ?').get(req.params.key);
@@ -248,13 +259,23 @@ router.put('/:key', authorize(USER_ROLES.ADMIN), (req, res) => {
     if (!setting) {
       return res.status(404).json({ error: 'Configuração não encontrada' });
     }
+
+    let settingValue = setting_value;
+    if (req.params.key === 'school_email') {
+      const email = normalizeEmail(setting_value);
+      if (email && email !== normalizeEmail(setting.setting_value)) {
+        const validation = await requireValidEmail(db, email, { checkDuplicate: false });
+        settingValue = validation.email;
+      }
+    }
     
     db.prepare('UPDATE system_settings SET setting_value = ?, updated_at = CURRENT_TIMESTAMP WHERE setting_key = ?')
-      .run(setting_value, req.params.key);
+      .run(settingValue, req.params.key);
     
     const updated = db.prepare('SELECT * FROM system_settings WHERE setting_key = ?').get(req.params.key);
     res.json(updated);
   } catch (err) {
+    if (err.emailValidation) return res.status(err.status).json({ error: err.message, emailValidation: err.emailValidation });
     res.status(500).json({ error: err.message });
   }
 });

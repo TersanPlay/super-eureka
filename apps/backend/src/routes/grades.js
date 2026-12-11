@@ -27,8 +27,6 @@ router.get('/', canViewGrades, (req, res) => {
     if (assessment_id) { sql += ' AND g.assessment_id = ?'; params.push(assessment_id); }
     if (req.user.role === USER_ROLES.ALUNO) {
       sql += ' AND st.user_id = ?'; params.push(req.user.id);
-    } else if (req.user.role === USER_ROLES.RESPONSAVEL) {
-      sql += ' AND EXISTS (SELECT 1 FROM guardians g WHERE g.user_id = ? AND g.id = st.guardian_id)'; params.push(req.user.id);
     }
     sql += ' ORDER BY g.graded_at DESC';
     const grades = db.prepare(sql).all(...params);
@@ -49,9 +47,9 @@ router.get('/:id', canViewGrades, (req, res) => {
       WHERE g.id = ?
     `).get(req.params.id);
     if (!grade) return res.status(404).json({ error: 'Nota não encontrada' });
-    if (req.user.role === USER_ROLES.ALUNO || req.user.role === USER_ROLES.RESPONSAVEL) {
+    if (req.user.role === USER_ROLES.ALUNO) {
       const owner = db.prepare(`SELECT st.user_id, st.guardian_id FROM grades g JOIN students st ON st.id = g.student_id WHERE g.id = ?`).get(req.params.id);
-      const allowed = req.user.role === USER_ROLES.ALUNO ? owner.user_id === req.user.id : Boolean(db.prepare('SELECT 1 FROM guardians WHERE id = ? AND user_id = ?').get(owner.guardian_id, req.user.id));
+      const allowed = owner.user_id === req.user.id;
       if (!allowed) return res.status(404).json({ error: 'Nota não encontrada' });
     }
     res.json(grade);

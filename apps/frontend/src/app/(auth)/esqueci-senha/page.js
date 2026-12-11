@@ -108,7 +108,7 @@ export default function EsqueciSenhaPage() {
               ) : (
                 <>
                   <Field id="recovery-name" label="Nome cadastrado" value={name} onChange={setName} autoComplete="name" placeholder="Como aparece na sua conta" />
-                  <Field id="recovery-email" label="Email cadastrado" type="email" value={email} onChange={setEmail} autoComplete="email" />
+                  <Field id="recovery-email" label="Email cadastrado" type="email" value={email} onChange={setEmail} autoComplete="email" emailCheckDuplicate={false} />
                   {recoveryConfig?.enabled && codeLength && (
                   <Field id="recovery-code" label="Código de recuperação válido para hoje" value={code} onChange={(value) => setCode(value.replace(/\D/g, '').slice(0, 12))} inputMode="numeric" pattern="[0-9]{8,12}" maxLength={12} autoComplete="one-time-code" placeholder="8 a 12 dígitos" />
                   )}

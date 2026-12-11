@@ -66,7 +66,7 @@ export function AuthProvider({ children }) {
     localStorage.setItem('user', JSON.stringify(userData));
     setToken(newToken);
     setUser(userData);
-    router.push('/dashboard');
+    router.push(userData.must_change_password ? '/dashboard/perfil?senhaTemporaria=1' : '/dashboard');
     return response;
   }, [router]);
 

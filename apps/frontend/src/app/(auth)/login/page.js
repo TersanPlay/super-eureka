@@ -66,6 +66,7 @@ export default function LoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  emailCheckDuplicate={false}
                   placeholder="seu@email.com"
                   className="pl-10"
                   autoComplete="email"

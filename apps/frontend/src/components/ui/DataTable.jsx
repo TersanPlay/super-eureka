@@ -47,9 +47,15 @@ export function DataTable({ columns, data, onRowClick, emptyMessage = 'Nenhum re
             <tr
               key={rowIndex}
               onClick={() => onRowClick?.(row)}
+              onKeyDown={(event) => {
+                if (!onRowClick || (event.key !== 'Enter' && event.key !== ' ')) return;
+                event.preventDefault();
+                onRowClick(row);
+              }}
+              tabIndex={onRowClick ? 0 : undefined}
               className={classNames(
                 'transition-colors',
-                onRowClick && 'cursor-pointer hover:bg-gray-50'
+                onRowClick && 'cursor-pointer hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary'
               )}
             >
               {columns.map((col) => (

@@ -1,8 +1,8 @@
 const db = require('./connection');
-const { ROLE_VALUES } = require('@pj-02/contracts');
+const { ROLE_VALUES, USER_ROLES } = require('@pj-02/contracts');
 
 function initSchema() {
-  const allowedRoles = ROLE_VALUES.map((role) => `'${role}'`).join(',');
+  const allowedRoles = [...ROLE_VALUES, USER_ROLES.ARCHIVED].map((role) => `'${role}'`).join(',');
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -255,6 +255,145 @@ function initSchema() {
   if (!db.prepare('PRAGMA table_info(users)').all().some((column) => column.name === 'session_version')) {
     db.exec('ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0');
   }
+  const ensureColumn = (table, name, definition) => {
+    if (!db.prepare(`PRAGMA table_info(${table})`).all().some((column) => column.name === name)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
+    }
+  };
+  ensureColumn('teachers', 'name', 'TEXT');
+  ensureColumn('teachers', 'email', 'TEXT');
+  ensureColumn('teachers', 'cpf', 'TEXT');
+  ensureColumn('teachers', 'birth_date', 'TEXT');
+  ensureColumn('teachers', 'phone', 'TEXT');
+  ensureColumn('teachers', 'address', 'TEXT');
+  ensureColumn('teachers', 'employee_number', 'TEXT');
+  ensureColumn('teachers', 'admission_date', 'TEXT');
+  ensureColumn('teachers', 'employment_type', 'TEXT');
+  ensureColumn('teachers', 'weekly_workload', 'INTEGER');
+  ensureColumn('teachers', 'education', 'TEXT');
+  ensureColumn('teachers', 'degree', 'TEXT');
+  ensureColumn('teachers', 'employment_status', "TEXT NOT NULL DEFAULT 'active'");
+  ensureColumn('teachers', 'photo_mime', 'TEXT');
+  ensureColumn('teachers', 'photo_data', 'BLOB');
+  ensureColumn('teachers', 'updated_at', 'TEXT');
+  ensureColumn('users', 'must_change_password', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('users', 'last_login_at', 'TEXT');
+  ensureColumn('users', 'deleted_at', 'TEXT');
+
+  const usersSchema = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'").get()?.sql || '';
+  if (/['\"]responsavel['\"]/i.test(usersSchema)) {
+    const roleList = [...ROLE_VALUES, USER_ROLES.ARCHIVED].map((role) => `'${role}'`).join(',');
+    db.pragma('foreign_keys = OFF');
+    try {
+      db.transaction(() => {
+        db.exec(`
+          CREATE TABLE users_migration (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT UNIQUE NOT NULL,
+            password TEXT NOT NULL,
+            role TEXT NOT NULL CHECK(role IN (${roleList})),
+            avatar TEXT,
+            active INTEGER DEFAULT 1,
+            session_version INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            must_change_password INTEGER NOT NULL DEFAULT 0,
+            last_login_at TEXT,
+            deleted_at TEXT
+          );
+          INSERT INTO users_migration (id,name,email,password,role,avatar,active,session_version,created_at,must_change_password,last_login_at,deleted_at)
+          SELECT id,name,email,password,
+            CASE WHEN role = 'responsavel' THEN 'archived' ELSE role END,
+            avatar,
+            CASE WHEN role = 'responsavel' THEN 0 ELSE active END,
+            session_version + CASE WHEN role = 'responsavel' THEN 1 ELSE 0 END,
+            created_at,must_change_password,last_login_at,deleted_at
+          FROM users;
+          DROP TABLE users;
+          ALTER TABLE users_migration RENAME TO users;
+        `);
+      })();
+    } finally {
+      db.pragma('foreign_keys = ON');
+    }
+    const violations = db.pragma('foreign_key_check');
+    if (violations.length) throw new Error(`Migração de usuários encontrou ${violations.length} vínculo(s) inválido(s)`);
+  }
+  db.prepare("DELETE FROM role_permissions WHERE role = 'responsavel'").run();
+  db.exec(`
+    UPDATE teachers SET name = (SELECT name FROM users WHERE users.id = teachers.user_id)
+      WHERE name IS NULL AND user_id IS NOT NULL;
+    UPDATE teachers SET email = (SELECT email FROM users WHERE users.id = teachers.user_id)
+      WHERE email IS NULL AND user_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_teachers_email ON teachers(email) WHERE email IS NOT NULL AND email <> '';
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_teachers_user_id ON teachers(user_id) WHERE user_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_teachers_cpf ON teachers(cpf) WHERE cpf IS NOT NULL AND cpf <> '';
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_teachers_employee_number ON teachers(employee_number) WHERE employee_number IS NOT NULL AND employee_number <> '';
+
+    CREATE TABLE IF NOT EXISTS teacher_specializations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+      specialization TEXT NOT NULL,
+      UNIQUE(teacher_id, specialization)
+    );
+    CREATE TABLE IF NOT EXISTS teacher_availability (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+      day_of_week INTEGER NOT NULL CHECK(day_of_week BETWEEN 0 AND 6),
+      shift TEXT NOT NULL,
+      start_time TEXT,
+      end_time TEXT,
+      CHECK(start_time IS NULL OR end_time IS NULL OR start_time < end_time),
+      UNIQUE(teacher_id, day_of_week, shift, start_time, end_time)
+    );
+    CREATE TABLE IF NOT EXISTS teacher_academic_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+      subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+      class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+      academic_year INTEGER NOT NULL,
+      workload INTEGER,
+      shift TEXT,
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','inactive')),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT,
+      UNIQUE(teacher_id, subject_id, class_id, academic_year)
+    );
+    CREATE TABLE IF NOT EXISTS teacher_link_schedules (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      link_id INTEGER NOT NULL REFERENCES teacher_academic_links(id) ON DELETE CASCADE,
+      day_of_week INTEGER NOT NULL CHECK(day_of_week BETWEEN 0 AND 6),
+      start_time TEXT NOT NULL,
+      end_time TEXT NOT NULL,
+      CHECK(start_time < end_time),
+      UNIQUE(link_id, day_of_week, start_time, end_time)
+    );
+    CREATE TABLE IF NOT EXISTS teacher_documents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+      filename TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      size INTEGER NOT NULL,
+      content BLOB NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS teacher_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+      actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      event TEXT NOT NULL,
+      snapshot_json TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_teacher_links_class ON teacher_academic_links(class_id, subject_id, status);
+    INSERT OR IGNORE INTO teacher_specializations (teacher_id, specialization)
+      SELECT id, specialization FROM teachers WHERE specialization IS NOT NULL AND trim(specialization) <> '';
+    INSERT OR IGNORE INTO teacher_academic_links (teacher_id, subject_id, class_id, academic_year, workload, shift, status)
+      SELECT t.id, cs.subject_id, cs.class_id, COALESCE(c.year, strftime('%Y','now')), s.workload, c.period, 'active'
+      FROM teachers t JOIN class_subjects cs ON cs.teacher_id = t.user_id
+      JOIN classes c ON c.id = cs.class_id JOIN subjects s ON s.id = cs.subject_id
+      WHERE cs.subject_id IS NOT NULL;
+  `);
   db.exec(`
     CREATE TABLE IF NOT EXISTS recovery_cycles (
       id TEXT PRIMARY KEY,

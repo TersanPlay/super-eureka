@@ -57,8 +57,8 @@ io.use((socket, next) => {
 
   try {
     const claims = verifyAccessToken(token);
-    const user = db.prepare('SELECT id, role, active, session_version FROM users WHERE id = ?').get(claims.id);
-    if (!user || !user.active || user.role !== claims.role || user.session_version !== claims.sv) return next(new Error('Não autenticado'));
+    const user = db.prepare('SELECT id, role, active, session_version, must_change_password FROM users WHERE id = ?').get(claims.id);
+    if (!user || !user.active || user.must_change_password || user.role !== claims.role || user.session_version !== claims.sv) return next(new Error('Não autenticado'));
     socket.data.user = user;
     socket.data.sessionVersion = claims.sv;
     next();
@@ -87,12 +87,6 @@ io.on('connection', (socket) => {
     if (user.role === USER_ROLES.PROFESSOR) canJoin = onlineClass.teacher_id === user.id;
     if (user.role === USER_ROLES.ALUNO) {
       canJoin = Boolean(db.prepare('SELECT id FROM students WHERE user_id = ? AND class_id = ?').get(user.id, onlineClass.class_id));
-    }
-    if (user.role === USER_ROLES.RESPONSAVEL) {
-      canJoin = Boolean(db.prepare(`
-        SELECT s.id FROM students s JOIN guardians g ON s.guardian_id = g.id
-        WHERE g.user_id = ? AND s.class_id = ?
-      `).get(user.id, onlineClass.class_id));
     }
     if (canJoin) socket.join(`aula-${onlineClass.id}`);
   });

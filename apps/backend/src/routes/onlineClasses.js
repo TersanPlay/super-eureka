@@ -20,9 +20,6 @@ function canAccessClass(user, onlineClass) {
   if (user.role === USER_ROLES.ALUNO) {
     return Boolean(db.prepare('SELECT 1 FROM students WHERE user_id = ? AND class_id = ?').get(user.id, onlineClass.class_id));
   }
-  if (user.role === USER_ROLES.RESPONSAVEL) {
-    return Boolean(db.prepare(`SELECT 1 FROM students s JOIN guardians g ON g.id = s.guardian_id WHERE g.user_id = ? AND s.class_id = ?`).get(user.id, onlineClass.class_id));
-  }
   return false;
 }
 

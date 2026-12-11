@@ -34,7 +34,6 @@ const ROLE_LABELS = {
   aluno: 'Aluno',
   coordenacao: 'Coordenação',
   professor: 'Professor',
-  responsavel: 'Responsável',
 };
 
 export default function SettingsPage() {
@@ -208,13 +207,11 @@ export default function SettingsPage() {
               <h2 className="text-xl font-semibold text-gray-900">Configurações Gerais</h2>
               {settings.geral?.map((setting, index) => (
                 <div key={setting.setting_key} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">{setting.description}</label>
-                    <p className="text-xs text-gray-500">{setting.setting_key}</p>
-                  </div>
+                  <label className="block text-sm font-medium text-gray-700">{setting.description}</label>
                   <div className="md:col-span-2">
                     <Input
-                      type={setting.setting_type === 'number' ? 'number' : 'text'}
+                      type={setting.setting_key === 'school_email' ? 'email' : setting.setting_type === 'number' ? 'number' : 'text'}
+                      emailCheckDuplicate={false}
                       value={setting.setting_value}
                       onChange={(e) => handleUpdateSetting('geral', index, e.target.value)}
                       disabled={!canManageSettings}
@@ -238,10 +235,7 @@ export default function SettingsPage() {
               <h2 className="text-xl font-semibold text-gray-900">Configurações Acadêmicas</h2>
               {settings.academico?.map((setting, index) => (
                 <div key={setting.setting_key} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">{setting.description}</label>
-                    <p className="text-xs text-gray-500">{setting.setting_key}</p>
-                  </div>
+                  <label className="block text-sm font-medium text-gray-700">{setting.description}</label>
                   <div className="md:col-span-2">
                     <Input
                       type={setting.setting_type === 'number' ? 'number' : 'text'}
@@ -268,10 +262,7 @@ export default function SettingsPage() {
               <h2 className="text-xl font-semibold text-gray-900">Funcionalidades do Sistema</h2>
               {settings.funcionalidades?.map((setting, index) => (
                 <div key={setting.setting_key} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                  <div>
-                    <label className="text-sm font-medium text-gray-700">{setting.description}</label>
-                    <p className="text-xs text-gray-500">{setting.setting_key}</p>
-                  </div>
+                  <label className="text-sm font-medium text-gray-700">{setting.description}</label>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
                       type="checkbox"
@@ -300,10 +291,7 @@ export default function SettingsPage() {
               <h2 className="text-xl font-semibold text-gray-900">Configurações de Cadastro</h2>
               {settings.cadastro?.map((setting, index) => (
                 <div key={setting.setting_key} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                  <div>
-                    <label className="text-sm font-medium text-gray-700">{setting.description}</label>
-                    <p className="text-xs text-gray-500">{setting.setting_key}</p>
-                  </div>
+                  <label className="text-sm font-medium text-gray-700">{setting.description}</label>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
                       type="checkbox"

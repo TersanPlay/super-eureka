@@ -100,19 +100,6 @@ const permissions = [
   ['aluno', 'view_reports', 0],
   ['aluno', 'manage_permissions', 0],
   
-  // Responsável - acesso de leitura
-  ['responsavel', 'manage_users', 0],
-  ['responsavel', 'manage_settings', 0],
-  ['responsavel', 'manage_classes', 0],
-  ['responsavel', 'manage_subjects', 0],
-  ['responsavel', 'manage_students', 0],
-  ['responsavel', 'manage_teachers', 0],
-  ['responsavel', 'manage_grades', 0],
-  ['responsavel', 'manage_attendance', 0],
-  ['responsavel', 'manage_announcements', 0],
-  ['responsavel', 'manage_messages', 1],
-  ['responsavel', 'view_reports', 0],
-  ['responsavel', 'manage_permissions', 0],
 ];
 
 let permissionsInserted = 0;

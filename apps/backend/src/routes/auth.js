@@ -4,8 +4,24 @@ const db = require('../database/connection');
 const { auth, createAccessToken } = require('../middleware/auth');
 const { REGISTRATION_ROLES, USER_ROLES } = require('@pj-02/contracts');
 const recovery = require('../services/offlineRecovery');
+const { inspectEmail, requireValidEmail, normalizeEmail, isValidEmailFormat } = require('../services/emailValidation');
 
 const router = express.Router();
+
+router.post('/validate-email', async (req, res) => {
+  try {
+    const result = await inspectEmail(db, req.body?.email, {
+      checkDuplicate: req.body?.checkDuplicate !== false,
+      allowProfessorLink: req.body?.allowProfessorLink === true,
+      excludeUserId: req.body?.excludeUserId ? Number(req.body.excludeUserId) : null,
+      excludeTeacherId: req.body?.excludeTeacherId ? Number(req.body.excludeTeacherId) : null,
+    });
+    return res.set('Cache-Control', 'no-store').json(result);
+  } catch (error) {
+    console.error('Falha ao validar email:', error.message);
+    return res.status(503).json({ error: 'Não foi possível verificar o email agora.' });
+  }
+});
 
 router.post('/login', (req, res) => {
   try {
@@ -14,8 +30,11 @@ router.post('/login', (req, res) => {
       return res.status(400).json({ error: 'Email e senha são obrigatórios' });
     }
 
-    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email.trim().toLowerCase());
-    if (!user || !user.active) {
+    const normalizedEmail = normalizeEmail(email);
+    if (!isValidEmailFormat(normalizedEmail)) return res.status(400).json({ error: 'Informe um endereço de email válido.' });
+
+    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(normalizedEmail);
+    if (!user || !user.active || user.deleted_at || user.role === USER_ROLES.ARCHIVED) {
       return res.status(401).json({ error: 'Credenciais inválidas' });
     }
 
@@ -24,6 +43,7 @@ router.post('/login', (req, res) => {
       return res.status(401).json({ error: 'Credenciais inválidas' });
     }
 
+    db.prepare('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?').run(user.id);
     const token = createAccessToken(user);
 
     const { password: _, ...userWithoutPassword } = user;
@@ -35,7 +55,7 @@ router.post('/login', (req, res) => {
 });
 
 // Registro de novo usuário
-router.post('/register', (req, res) => {
+router.post('/register', async (req, res) => {
   try {
     const { name, email, password, role } = req.body || {};
 
@@ -47,19 +67,12 @@ router.post('/register', (req, res) => {
       return res.status(400).json({ error: 'A senha deve ter pelo menos 12 caracteres' });
     }
     if (password.length > 128) return res.status(400).json({ error: 'A senha excede o tamanho permitido' });
-    const normalizedEmail = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      return res.status(400).json({ error: 'Email inválido' });
-    }
+    const emailValidation = await requireValidEmail(db, email);
+    const normalizedEmail = emailValidation.email;
 
     const userRole = REGISTRATION_ROLES.includes(role) ? role : USER_ROLES.ALUNO;
 
     // Verificar se email já existe
-    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(normalizedEmail);
-    if (existing) {
-      return res.status(409).json({ error: 'Este email já está cadastrado' });
-    }
-
     const hashedPassword = bcrypt.hashSync(password, 10);
 
     const result = db.prepare(
@@ -70,6 +83,8 @@ router.post('/register', (req, res) => {
 
     res.status(201).json({ message: 'Conta criada com sucesso', user: newUser });
   } catch (err) {
+    if (err.emailValidation) return res.status(err.status).json({ error: err.message, emailValidation: err.emailValidation });
+    if (err.code === 'SQLITE_CONSTRAINT_UNIQUE') return res.status(409).json({ error: 'Este email já está cadastrado' });
     console.error('Falha no cadastro:', err.message);
     res.status(500).json({ error: 'Não foi possível criar a conta' });
   }
@@ -77,8 +92,9 @@ router.post('/register', (req, res) => {
 
 router.post('/forgot-password', (req, res) => {
   try {
-    const { name, email, code } = req.body || {};
-    if (typeof name !== 'string' || !name.trim() || name.length > 200 || typeof email !== 'string' || !email.trim() || email.length > 254 || typeof code !== 'string' || !/^\d{8,12}$/.test(code)) {
+    const { name, email: submittedEmail, code } = req.body || {};
+    const email = normalizeEmail(submittedEmail);
+    if (typeof name !== 'string' || !name.trim() || name.length > 200 || !isValidEmailFormat(email) || typeof code !== 'string' || !/^\d{8,12}$/.test(code)) {
       return res.status(400).json({ error: recovery.invalidMessage });
     }
     if (!recovery.config.enabled) return res.status(503).json({ error: 'Recuperação indisponível no momento' });
@@ -131,15 +147,15 @@ router.post('/change-password', auth, (req, res) => {
       return res.status(400).json({ error: 'Escolha uma senha diferente da atual.' });
     }
 
-    db.prepare('UPDATE users SET password = ?, session_version = session_version + 1 WHERE id = ?')
+    db.prepare('UPDATE users SET password = ?, must_change_password = 0, session_version = session_version + 1 WHERE id = ?')
       .run(bcrypt.hashSync(newPassword, 12), user.id);
-    const updated = db.prepare('SELECT id, name, email, role, avatar, active, session_version, created_at FROM users WHERE id = ?').get(user.id);
+    const updated = db.prepare('SELECT id, name, email, role, avatar, active, session_version, must_change_password, created_at FROM users WHERE id = ?').get(user.id);
 
     res.set('Cache-Control', 'no-store');
     return res.json({
       message: 'Senha alterada. As outras sessões foram encerradas.',
       token: createAccessToken(updated),
-      user: { id: updated.id, name: updated.name, email: updated.email, role: updated.role, avatar: updated.avatar, active: updated.active, created_at: updated.created_at },
+      user: { id: updated.id, name: updated.name, email: updated.email, role: updated.role, avatar: updated.avatar, active: updated.active, must_change_password: updated.must_change_password, created_at: updated.created_at },
     });
   } catch (error) {
     console.error('Falha ao alterar senha autenticada:', error.message);
@@ -194,7 +210,7 @@ router.post('/recovery/revoke', auth, confirmCurrentPassword, (req, res) => {
 
 router.get('/me', auth, (req, res) => {
   try {
-    const user = db.prepare('SELECT id, name, email, role, avatar, active, created_at FROM users WHERE id = ? AND active = 1').get(req.user.id);
+    const user = db.prepare('SELECT id, name, email, role, avatar, active, must_change_password, created_at FROM users WHERE id = ? AND active = 1').get(req.user.id);
     if (!user) {
       return res.status(404).json({ error: 'Usuário não encontrado' });
     }
