@@ -3,12 +3,15 @@ const db = require('../database/connection');
 const { auth } = require('../middleware/auth');
 const { requireRole } = require('../middleware/permissions');
 const { ROLE_VALUES, USER_ROLES } = require('@pj-02/contracts');
+const { latestGradeCondition } = require('../database/gradeQueries');
+const { createGradeService } = require('../services/gradeService');
 
 const router = express.Router();
 
 router.use(auth);
 const canManageGrades = requireRole(USER_ROLES.ADMIN, USER_ROLES.COORDENACAO, USER_ROLES.PROFESSOR);
 const canViewGrades = requireRole(...ROLE_VALUES);
+const gradeService = createGradeService(db);
 
 router.get('/', canViewGrades, (req, res) => {
   try {
@@ -23,6 +26,7 @@ router.get('/', canViewGrades, (req, res) => {
       WHERE 1=1
     `;
     const params = [];
+    sql += ` AND ${latestGradeCondition('g')}`;
     if (student_id) { sql += ' AND g.student_id = ?'; params.push(student_id); }
     if (assessment_id) { sql += ' AND g.assessment_id = ?'; params.push(assessment_id); }
     if (req.user.role === USER_ROLES.ALUNO) {
@@ -44,7 +48,7 @@ router.get('/:id', canViewGrades, (req, res) => {
       JOIN students st ON g.student_id = st.id
       JOIN users u ON st.user_id = u.id
       JOIN assessments a ON g.assessment_id = a.id
-      WHERE g.id = ?
+      WHERE g.id = ? AND ${latestGradeCondition('g')}
     `).get(req.params.id);
     if (!grade) return res.status(404).json({ error: 'Nota não encontrada' });
     if (req.user.role === USER_ROLES.ALUNO) {
@@ -60,16 +64,10 @@ router.get('/:id', canViewGrades, (req, res) => {
 
 router.post('/', canManageGrades, (req, res) => {
   try {
-    const { student_id, assessment_id, score, feedback, status, submitted_at } = req.body;
-    const graded_at = new Date().toISOString();
-    const result = db.prepare(`
-      INSERT INTO grades (student_id, assessment_id, score, feedback, status, submitted_at, graded_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(student_id, assessment_id, score, feedback, status || 'aprovado', submitted_at, graded_at);
-    const grade = db.prepare('SELECT * FROM grades WHERE id = ?').get(result.lastInsertRowid);
-    res.status(201).json(grade);
+    const result = gradeService.saveGrades([req.body]);
+    res.status(result.created ? 201 : 200).json(result.rows[0]);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.statusCode || 500).json({ error: err.message });
   }
 });
 
@@ -78,24 +76,26 @@ router.put('/:id', canManageGrades, (req, res) => {
     const grade = db.prepare('SELECT * FROM grades WHERE id = ?').get(req.params.id);
     if (!grade) return res.status(404).json({ error: 'Nota não encontrada' });
     const { score, feedback, status } = req.body;
-    const graded_at = new Date().toISOString();
-    db.prepare('UPDATE grades SET score = ?, feedback = ?, status = ?, graded_at = ? WHERE id = ?')
-      .run(score !== undefined ? score : grade.score, feedback !== undefined ? feedback : grade.feedback, status || grade.status, graded_at, req.params.id);
-    const updated = db.prepare('SELECT * FROM grades WHERE id = ?').get(req.params.id);
-    res.json(updated);
+    const result = gradeService.saveGrades([{
+      student_id: grade.student_id,
+      assessment_id: grade.assessment_id,
+      score: score !== undefined ? score : grade.score,
+      feedback: feedback !== undefined ? feedback : grade.feedback,
+      status: status || grade.status,
+      submitted_at: req.body.submitted_at !== undefined ? req.body.submitted_at : grade.submitted_at,
+    }]);
+    res.json(result.rows[0]);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.statusCode || 500).json({ error: err.message });
   }
 });
 
 router.delete('/:id', canManageGrades, (req, res) => {
   try {
-    const grade = db.prepare('SELECT * FROM grades WHERE id = ?').get(req.params.id);
-    if (!grade) return res.status(404).json({ error: 'Nota não encontrada' });
-    db.prepare('DELETE FROM grades WHERE id = ?').run(req.params.id);
-    res.json({ message: 'Nota removida com sucesso' });
+    const result = gradeService.deleteGrade(req.params.id);
+    res.json({ message: 'Nota removida com sucesso', ...result });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.statusCode || 500).json({ error: err.message });
   }
 });
 
@@ -105,22 +105,10 @@ router.post('/batch', canManageGrades, (req, res) => {
     if (!Array.isArray(gradesList) || gradesList.length === 0) {
       return res.status(400).json({ error: 'Lista de notas é obrigatória' });
     }
-    const insert = db.prepare(`
-      INSERT INTO grades (student_id, assessment_id, score, feedback, status, graded_at)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `);
-    const graded_at = new Date().toISOString();
-    const inserted = db.transaction(() => {
-      const rows = [];
-      for (const g of gradesList) {
-        const result = insert.run(g.student_id, g.assessment_id, g.score, g.feedback || null, g.status || 'aprovado', graded_at);
-        rows.push(db.prepare('SELECT * FROM grades WHERE id = ?').get(result.lastInsertRowid));
-      }
-      return rows;
-    })();
-    res.status(201).json(inserted);
+    const result = gradeService.saveGrades(gradesList);
+    res.status(result.created ? 201 : 200).json(result.rows);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.statusCode || 500).json({ error: err.message });
   }
 });
 

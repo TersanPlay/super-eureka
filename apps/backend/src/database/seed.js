@@ -129,7 +129,7 @@ function seedData() {
     ['Redação', 'prova_discursiva', 2, 2, 6, 2, 10, '2026-04-30', 'pendente', 'Tema: sustentabilidade'],
     ['Avaliação de História', 'prova_objetiva', 4, 3, 8, 2, 10, '2026-05-05', 'pendente', 'Idade Média e Renascimento'],
     ['Atividade de Geografia', 'atividade', 5, 2, 8, 1, 10, '2026-04-20', 'concluida', 'Mapas e coordenadas geográficas'],
-    ['Prova de Inglês', 'prova_objetiva', 6, 1, 6, 1.5, 10, '2026-05-02', 'pendente', 'Simple Present e Present Continuous'],
+    ['Prova de Inglês', 'prova_objetiva', 6, 3, 6, 1.5, 10, '2026-05-02', 'pendente', 'Simple Present e Present Continuous'],
   ];
   for (const a of assessments) insertAssessment.run(...a);
 
@@ -143,7 +143,8 @@ function seedData() {
     [2, 1, 7.0, 'Pode melhorar', 'aprovado', '2026-04-15', '2026-04-16'],
     [3, 1, 9.0, 'Excelente', 'aprovado', '2026-04-15', '2026-04-16'],
     [4, 3, 6.5, 'Revisar gramática', 'aprovado', '2026-04-10', '2026-04-12'],
-    [5, 3, 8.0, 'Boa argumentação', 'aprovado', '2026-04-10', '2026-04-12'],
+    [5, 3, 4.0, 'Retomar os principais conceitos', 'reprovado', '2026-04-10', '2026-04-12'],
+    [6, 3, 8.0, 'Boa argumentação', 'aprovado', '2026-04-10', '2026-04-12'],
     [6, 5, 7.5, 'OK', 'aprovado', '2026-04-18', '2026-04-19'],
     [7, 4, null, null, 'pendente', null, null],
     [8, 4, null, null, 'pendente', null, null],

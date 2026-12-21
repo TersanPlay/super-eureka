@@ -220,25 +220,22 @@ export default function TurmasPage() {
         isOpen={classDrawerOpen}
         onClose={() => setClassDrawerOpen(false)}
         title={drawerMode === 'details' ? selectedClass?.name || 'Detalhes da Turma' : drawerMode === 'edit' ? 'Editar Turma' : 'Nova Turma'}
-        footer={
-          drawerMode === 'details' ? (
-            <div className="flex flex-wrap justify-between gap-3">
-              <Button variant="destructive" icon={Trash2} onClick={() => handleDelete(selectedClass.id)}>
-                Excluir turma
-              </Button>
-              <Button icon={Pencil} onClick={() => openEdit(selectedClass)}>
-                Editar turma
-              </Button>
-            </div>
-          ) : (
+        headerActions={drawerMode === 'details' && selectedClass ? <>
+          <Button type="button" variant="destructive" size="sm" icon={Trash2} aria-label="Excluir turma" title="Excluir turma" onClick={() => handleDelete(selectedClass.id)}>
+            <span className="hidden sm:inline">Excluir turma</span>
+          </Button>
+          <Button type="button" variant="outline" size="sm" icon={Pencil} className="font-semibold text-foreground" aria-label="Editar turma" title="Editar turma" onClick={() => openEdit(selectedClass)}>
+            <span className="hidden sm:inline">Editar turma</span>
+          </Button>
+        </> : null}
+        footer={drawerMode !== 'details' ? (
             <div className="flex justify-end gap-3">
               <Button variant="ghost" onClick={() => setClassDrawerOpen(false)}>
                 Cancelar
               </Button>
               <Button onClick={handleSave}>{drawerMode === 'edit' ? 'Salvar' : 'Criar'}</Button>
             </div>
-          )
-        }
+        ) : null}
       >
         {drawerMode === 'details' && selectedClass ? (
           <div className="space-y-6">

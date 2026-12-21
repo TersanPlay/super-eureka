@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../database/connection');
+const { latestGradeCondition } = require('../database/gradeQueries');
 const { auth } = require('../middleware/auth');
 const { requireRole } = require('../middleware/permissions');
 const { MANAGEMENT_ROLES, TEACHING_ROLES, USER_ROLES } = require('@pj-02/contracts');
@@ -105,6 +106,7 @@ router.get('/:id/grades', (req, res) => {
       JOIN assessments a ON g.assessment_id = a.id
       JOIN subjects s ON a.subject_id = s.id
       WHERE g.student_id = ?
+        AND ${latestGradeCondition('g')}
     `).all(req.params.id);
     res.json(grades);
   } catch (err) {

@@ -8,10 +8,10 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
+import { Drawer } from '@/components/ui/Drawer';
 import { Badge } from '@/components/ui/Badge';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { formatDate } from '@/lib/utils';
 import {
   Plus,
   Pencil,
@@ -68,7 +68,8 @@ export default function PlanejamentoPage() {
   const [editingPlan, setEditingPlan] = useState(null);
   const [form, setForm] = useState(emptyForm);
 
-  const [viewModalOpen, setViewModalOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerMode, setDrawerMode] = useState('details');
   const [viewPlan, setViewPlan] = useState(null);
 
   const fetchClasses = useCallback(async () => {
@@ -123,6 +124,7 @@ export default function PlanejamentoPage() {
 
   const openEdit = (plan) => {
     setEditingPlan(plan);
+    setViewPlan(plan);
     setForm({
       title: plan.title || '',
       class_id: plan.class_id ? String(plan.class_id) : '',
@@ -137,12 +139,23 @@ export default function PlanejamentoPage() {
       evaluation: plan.evaluation || '',
       observations: plan.observations || '',
     });
-    setModalOpen(true);
+    setDrawerMode('edit');
+    setDrawerOpen(true);
   };
 
   const openView = (plan) => {
+    setEditingPlan(null);
     setViewPlan(plan);
-    setViewModalOpen(true);
+    setDrawerMode('details');
+    setDrawerOpen(true);
+  };
+
+  const closeDrawer = () => setDrawerOpen(false);
+
+  const returnToDetails = () => {
+    setForm(emptyForm);
+    setEditingPlan(null);
+    setDrawerMode('details');
   };
 
   const handleSave = async () => {
@@ -156,12 +169,16 @@ export default function PlanejamentoPage() {
       if (editingPlan) {
         await api.put(`/lesson-plans/${editingPlan.id}`, payload);
         alert('Plano de aula atualizado com sucesso!');
+        const updatedPlan = await api.get(`/lesson-plans/${editingPlan.id}`);
+        setViewPlan(updatedPlan);
+        setEditingPlan(null);
+        setDrawerMode('details');
       } else {
         await api.post('/lesson-plans', payload);
         alert('Plano de aula criado com sucesso!');
       }
-      setModalOpen(false);
-      fetchPlans();
+      if (!editingPlan) setModalOpen(false);
+      await fetchPlans();
     } catch (err) {
       alert(err.message || 'Erro ao salvar plano de aula');
     }
@@ -246,53 +263,63 @@ export default function PlanejamentoPage() {
             {filteredPlans.map((plan) => (
               <div
                 key={plan.id}
-                className="bg-white rounded-xl border border-gray-200 p-5 hover:shadow-md transition-shadow"
+                className="overflow-hidden rounded-xl border border-gray-200 bg-white hover:border-primary/40 hover:shadow-md transition-all"
               >
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <div className="p-2 rounded-lg bg-primary/10 text-primary">
-                      <ClipboardList className="w-4 h-4" />
+                <button
+                  type="button"
+                  onClick={() => openView(plan)}
+                  className="block w-full p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
+                  aria-label={`Ver detalhes do plano ${plan.title}`}
+                >
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <div className="p-2 rounded-lg bg-primary/10 text-primary">
+                        <ClipboardList className="w-4 h-4" />
+                      </div>
+                      <h3 className="font-semibold text-gray-900 line-clamp-1">{plan.title}</h3>
                     </div>
-                    <h3 className="font-semibold text-gray-900 line-clamp-1">{plan.title}</h3>
                   </div>
-                </div>
-                <div className="space-y-2 text-sm text-gray-600 mb-4">
-                  <div className="flex items-center gap-2">
-                    <span className="text-gray-400">Disciplina:</span>
-                    <span className="font-medium text-gray-700">{plan.subject_name || '-'}</span>
+                  <div className="space-y-2 text-sm text-gray-600">
+                    <div className="flex items-center gap-2">
+                      <span className="text-gray-400">Disciplina:</span>
+                      <span className="font-medium text-gray-700">{plan.subject_name || '-'}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-gray-400">Turma:</span>
+                      <span className="font-medium text-gray-700">{plan.class_name || '-'}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-gray-400">Data:</span>
+                      <span className="font-medium text-gray-700">{formatLessonPlanDate(plan.date)}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-gray-400">Período:</span>
+                      <Badge variant="info" size="sm">{periodTypeLabel(plan.period_type)}</Badge>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-gray-400">Turma:</span>
-                    <span className="font-medium text-gray-700">{plan.class_name || '-'}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-gray-400">Data:</span>
-                    <span className="font-medium text-gray-700">{formatDate(plan.date)}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-gray-400">Período:</span>
-                    <Badge variant="info" size="sm">{periodTypeLabel(plan.period_type)}</Badge>
-                  </div>
-                </div>
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+                </button>
+                <div className="flex items-center justify-end gap-2 border-t border-gray-100 px-5 py-3">
                   <button
-                    onClick={() => openView(plan)}
+                    onClick={(event) => { event.stopPropagation(); openView(plan); }}
                     className="p-1.5 rounded-lg text-gray-500 hover:text-primary hover:bg-primary/10 transition-colors"
                     title="Ver Detalhes"
+                    aria-label={`Ver detalhes de ${plan.title}`}
                   >
                     <Eye className="w-4 h-4" />
                   </button>
                   <button
-                    onClick={() => openEdit(plan)}
+                    onClick={(event) => { event.stopPropagation(); openEdit(plan); }}
                     className="p-1.5 rounded-lg text-gray-500 hover:text-primary hover:bg-primary/10 transition-colors"
                     title="Editar"
+                    aria-label={`Editar ${plan.title}`}
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
                   <button
-                    onClick={() => handleDelete(plan.id)}
+                    onClick={(event) => { event.stopPropagation(); handleDelete(plan.id); }}
                     className="p-1.5 rounded-lg text-gray-500 hover:text-danger hover:bg-red-50 transition-colors"
                     title="Excluir"
+                    aria-label={`Excluir ${plan.title}`}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -308,135 +335,49 @@ export default function PlanejamentoPage() {
         )}
       </Card>
 
-      {/* Modal Criar/Editar */}
+      {/* Modal de criação */}
       <Modal
-        isOpen={modalOpen}
+        isOpen={modalOpen && !editingPlan}
         onClose={() => setModalOpen(false)}
-        title={editingPlan ? 'Editar Plano de Aula' : 'Novo Plano de Aula'}
+        title="Novo Plano de Aula"
         size="lg"
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="ghost" onClick={() => setModalOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={handleSave}>{editingPlan ? 'Salvar' : 'Criar'}</Button>
+            <Button onClick={handleSave}>Criar</Button>
           </div>
         }
       >
-        <div className="space-y-4">
-          <Input
-            label="Título"
-            value={form.title}
-            onChange={(e) => setForm({ ...form, title: e.target.value })}
-            required
-          />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Select
-              label="Turma"
-              value={form.class_id}
-              onChange={(e) => setForm({ ...form, class_id: e.target.value })}
-              options={[{ value: '', label: 'Selecione...' }, ...classes.map((c) => ({ value: String(c.id), label: c.name }))]}
-              required
-            />
-            <Select
-              label="Disciplina"
-              value={form.subject_id}
-              onChange={(e) => setForm({ ...form, subject_id: e.target.value })}
-              options={[{ value: '', label: 'Selecione...' }, ...subjects.map((s) => ({ value: String(s.id), label: s.name }))]}
-              required
-            />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Select
-              label="Tipo de Período"
-              value={form.period_type}
-              onChange={(e) => setForm({ ...form, period_type: e.target.value })}
-              options={periodOptions.filter((o) => o.value !== '')}
-              required
-            />
-            <Input
-              label="Data"
-              type="date"
-              value={form.date}
-              onChange={(e) => setForm({ ...form, date: e.target.value })}
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Objetivos</label>
-            <textarea
-              className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring/50"
-              rows={3}
-              value={form.objectives}
-              onChange={(e) => setForm({ ...form, objectives: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Habilidades e Competências</label>
-            <textarea
-              className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring/50"
-              rows={3}
-              value={form.skills}
-              onChange={(e) => setForm({ ...form, skills: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Conteúdo Programático</label>
-            <textarea
-              className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring/50"
-              rows={3}
-              value={form.content}
-              onChange={(e) => setForm({ ...form, content: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Metodologia</label>
-            <textarea
-              className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring/50"
-              rows={3}
-              value={form.methodology}
-              onChange={(e) => setForm({ ...form, methodology: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Recursos Didáticos</label>
-            <textarea
-              className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring/50"
-              rows={3}
-              value={form.resources}
-              onChange={(e) => setForm({ ...form, resources: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Avaliação</label>
-            <textarea
-              className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring/50"
-              rows={3}
-              value={form.evaluation}
-              onChange={(e) => setForm({ ...form, evaluation: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Observações</label>
-            <textarea
-              className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring/50"
-              rows={3}
-              value={form.observations}
-              onChange={(e) => setForm({ ...form, observations: e.target.value })}
-            />
-          </div>
-        </div>
+        <PlanFormFields
+          form={form}
+          setForm={setForm}
+          classes={classes}
+          subjects={subjects}
+          periodOptions={periodOptions}
+        />
       </Modal>
 
-      {/* Modal Visualização */}
-      <Modal
-        isOpen={viewModalOpen}
-        onClose={() => setViewModalOpen(false)}
-        title="Detalhes do Plano de Aula"
-        size="lg"
+      <Drawer
+        isOpen={drawerOpen}
+        onClose={closeDrawer}
+        title={drawerMode === 'edit' ? 'Editar Plano de Aula' : 'Detalhes do Plano de Aula'}
+        headerActions={drawerMode === 'details' ? (
+          <Button size="sm" icon={Pencil} onClick={() => openEdit(viewPlan)} disabled={!viewPlan}>
+            <span className="hidden sm:inline">Editar</span>
+          </Button>
+        ) : null}
+        footer={drawerMode === 'edit' ? (
+          <div className="flex justify-end gap-3">
+            <Button variant="ghost" onClick={returnToDetails}>Cancelar</Button>
+            <Button onClick={handleSave}>Salvar alterações</Button>
+          </div>
+        ) : null}
       >
-        {viewPlan && (
-          <div className="space-y-4">
+        {viewPlan && drawerMode === 'details' && (
+          <div className="space-y-6">
+            <section className="rounded-xl border border-border bg-muted/30 p-4 sm:p-5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <span className="text-xs font-semibold text-gray-500 uppercase">Título</span>
@@ -444,7 +385,7 @@ export default function PlanejamentoPage() {
               </div>
               <div>
                 <span className="text-xs font-semibold text-gray-500 uppercase">Data</span>
-                <p className="text-sm text-gray-900 mt-0.5">{formatDate(viewPlan.date)}</p>
+                <p className="text-sm text-gray-900 mt-0.5">{formatLessonPlanDate(viewPlan.date)}</p>
               </div>
               <div>
                 <span className="text-xs font-semibold text-gray-500 uppercase">Turma</span>
@@ -465,7 +406,9 @@ export default function PlanejamentoPage() {
                 <p className="text-sm text-gray-900 mt-0.5">{viewPlan.teacher_name || '-'}</p>
               </div>
             </div>
-            <div className="border-t border-gray-100 pt-4 space-y-4">
+            </section>
+            <section className="rounded-xl border border-border p-4 sm:p-5 space-y-4">
+              <h3 className="text-sm font-semibold text-foreground">Conteúdo do planejamento</h3>
               <DetailSection title="Objetivos" content={viewPlan.objectives} />
               <DetailSection title="Habilidades e Competências" content={viewPlan.skills} />
               <DetailSection title="Conteúdo Programático" content={viewPlan.content} />
@@ -473,10 +416,19 @@ export default function PlanejamentoPage() {
               <DetailSection title="Recursos Didáticos" content={viewPlan.resources} />
               <DetailSection title="Avaliação" content={viewPlan.evaluation} />
               <DetailSection title="Observações" content={viewPlan.observations} />
-            </div>
+            </section>
           </div>
         )}
-      </Modal>
+        {drawerMode === 'edit' && (
+          <PlanFormFields
+            form={form}
+            setForm={setForm}
+            classes={classes}
+            subjects={subjects}
+            periodOptions={periodOptions}
+          />
+        )}
+      </Drawer>
     </div>
   );
 }
@@ -487,6 +439,48 @@ function DetailSection({ title, content }) {
     <div>
       <h4 className="text-sm font-semibold text-gray-900 mb-1">{title}</h4>
       <p className="text-sm text-gray-600 whitespace-pre-line">{content}</p>
+    </div>
+  );
+}
+
+function formatLessonPlanDate(value) {
+  if (!value) return '-';
+  const dateOnly = String(value).slice(0, 10);
+  const date = new Date(`${dateOnly}T12:00:00`);
+  return Number.isNaN(date.getTime()) ? '-' : date.toLocaleDateString('pt-BR');
+}
+
+function PlanFormFields({ form, setForm, classes, subjects, periodOptions }) {
+  const update = (field, value) => setForm((current) => ({ ...current, [field]: value }));
+  const textareaClass = "w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring/50";
+
+  return (
+    <div className="space-y-4">
+      <Input label="Título" value={form.title} onChange={(e) => update('title', e.target.value)} required />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Select label="Turma" value={form.class_id} onChange={(e) => update('class_id', e.target.value)} options={[{ value: '', label: 'Selecione...' }, ...classes.map((c) => ({ value: String(c.id), label: c.name }))]} required />
+        <Select label="Disciplina" value={form.subject_id} onChange={(e) => update('subject_id', e.target.value)} options={[{ value: '', label: 'Selecione...' }, ...subjects.map((s) => ({ value: String(s.id), label: s.name }))]} required />
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Select label="Tipo de Período" value={form.period_type} onChange={(e) => update('period_type', e.target.value)} options={periodOptions.filter((o) => o.value !== '')} required />
+        <Input label="Data" type="date" value={form.date} onChange={(e) => update('date', e.target.value)} required />
+      </div>
+      <FormTextarea title="Objetivos" value={form.objectives} onChange={(value) => update('objectives', value)} className={textareaClass} />
+      <FormTextarea title="Habilidades e Competências" value={form.skills} onChange={(value) => update('skills', value)} className={textareaClass} />
+      <FormTextarea title="Conteúdo Programático" value={form.content} onChange={(value) => update('content', value)} className={textareaClass} />
+      <FormTextarea title="Metodologia" value={form.methodology} onChange={(value) => update('methodology', value)} className={textareaClass} />
+      <FormTextarea title="Recursos Didáticos" value={form.resources} onChange={(value) => update('resources', value)} className={textareaClass} />
+      <FormTextarea title="Avaliação" value={form.evaluation} onChange={(value) => update('evaluation', value)} className={textareaClass} />
+      <FormTextarea title="Observações" value={form.observations} onChange={(value) => update('observations', value)} className={textareaClass} />
+    </div>
+  );
+}
+
+function FormTextarea({ title, value, onChange, className }) {
+  return (
+    <div>
+      <label className="mb-1.5 block text-sm font-medium text-foreground">{title}</label>
+      <textarea className={className} rows={3} value={value} onChange={(event) => onChange(event.target.value)} />
     </div>
   );
 }

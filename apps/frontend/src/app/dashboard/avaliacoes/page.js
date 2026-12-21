@@ -8,7 +8,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
-import { Modal } from '@/components/ui/Modal';
+import { Drawer } from '@/components/ui/Drawer';
 import { Badge } from '@/components/ui/Badge';
 import { Tabs } from '@/components/ui/Tabs';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
@@ -58,9 +58,12 @@ const statusBadgeVariant = {
   pendente: 'warning',
   em_andamento: 'info',
   finalizada: 'success',
+  concluida: 'success',
 };
 
-const statusLabel = (val) => statusOptions.find((o) => o.value === val)?.label || val;
+const statusLabel = (val) => val === 'concluida'
+  ? 'Finalizada'
+  : statusOptions.find((o) => o.value === val)?.label || val;
 
 const tabItems = [
   { key: 'todas', label: 'Todas', icon: ClipboardCheck },
@@ -94,11 +97,11 @@ export default function AvaliacoesPage() {
   const [subjectFilter, setSubjectFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
 
-  const [modalOpen, setModalOpen] = useState(false);
+  const [assessmentDrawerOpen, setAssessmentDrawerOpen] = useState(false);
   const [editingAssessment, setEditingAssessment] = useState(null);
   const [form, setForm] = useState(emptyForm);
 
-  const [gradesModalOpen, setGradesModalOpen] = useState(false);
+  const [gradesDrawerOpen, setGradesDrawerOpen] = useState(false);
   const [currentAssessment, setCurrentAssessment] = useState(null);
   const [students, setStudents] = useState([]);
   const [gradesMap, setGradesMap] = useState({});
@@ -152,7 +155,7 @@ export default function AvaliacoesPage() {
   const openCreate = () => {
     setEditingAssessment(null);
     setForm(emptyForm);
-    setModalOpen(true);
+    setAssessmentDrawerOpen(true);
   };
 
   const openEdit = (assessment) => {
@@ -168,7 +171,7 @@ export default function AvaliacoesPage() {
       description: assessment.description || '',
       status: assessment.status || 'pendente',
     });
-    setModalOpen(true);
+    setAssessmentDrawerOpen(true);
   };
 
   const handleSave = async () => {
@@ -188,7 +191,7 @@ export default function AvaliacoesPage() {
         await api.post('/assessments', payload);
         alert('Avaliação criada com sucesso!');
       }
-      setModalOpen(false);
+      setAssessmentDrawerOpen(false);
       fetchAssessments();
     } catch (err) {
       alert(err.message || 'Erro ao salvar avaliação');
@@ -208,7 +211,7 @@ export default function AvaliacoesPage() {
 
   const openGradesModal = async (assessment) => {
     setCurrentAssessment(assessment);
-    setGradesModalOpen(true);
+    setGradesDrawerOpen(true);
     setGradesLoading(true);
     try {
       const [studentsData, gradesData] = await Promise.all([
@@ -227,7 +230,7 @@ export default function AvaliacoesPage() {
           assessment_id: assessment.id,
           score: existing ? existing.score : '',
           feedback: existing ? existing.feedback || '' : '',
-          status: existing ? existing.status || 'aprovado' : 'aprovado',
+          status: existing && existing.score != null ? existing.status || 'pendente' : 'pendente',
           gradeId: existing ? existing.id : null,
         };
       });
@@ -245,14 +248,13 @@ export default function AvaliacoesPage() {
       const gradesList = Object.values(gradesMap).map((g) => ({
         student_id: g.student_id,
         assessment_id: g.assessment_id,
-        score: g.score === '' ? null : Number(g.score),
+        score: g.score === '' || g.score == null ? null : Number(g.score),
         feedback: g.feedback || null,
         status: g.status || 'aprovado',
       }));
       await api.post('/grades/batch', { grades: gradesList });
       alert('Notas salvas com sucesso!');
-      setGradesModalOpen(false);
-      fetchAssessments();
+      await Promise.all([fetchAssessments(), openGradesModal(currentAssessment)]);
     } catch (err) {
       alert(err.message || 'Erro ao salvar notas');
     } finally {
@@ -269,8 +271,10 @@ export default function AvaliacoesPage() {
 
   const classAverage = useMemo(() => {
     const values = Object.values(gradesMap)
-      .map((g) => Number(g.score))
-      .filter((s) => !isNaN(s));
+      .map((g) => g.score)
+      .filter((score) => score !== '' && score !== null && score !== undefined)
+      .map(Number)
+      .filter(Number.isFinite);
     if (values.length === 0) return 0;
     return Number((values.reduce((a, b) => a + b, 0) / values.length).toFixed(2));
   }, [gradesMap]);
@@ -315,12 +319,24 @@ export default function AvaliacoesPage() {
     {
       key: 'status',
       label: 'Status',
-      render: (val) => (
-        <Badge variant={statusBadgeVariant[val] || 'neutral'} size="sm">
-          {statusLabel(val)}
-        </Badge>
-      ),
+      render: (val, row) => {
+        const displayStatus = row.effective_status || val;
+        return (
+          <Badge variant={statusBadgeVariant[displayStatus] || 'neutral'} size="sm">
+            {statusLabel(displayStatus)}
+          </Badge>
+        );
+      },
     },
+    ...(activeTab === 'finalizada' ? [{
+      key: 'reproved_count',
+      label: 'Alunos reprovados',
+      render: (value) => (
+        value > 0
+          ? <Badge variant="danger" size="sm">{value} {value === 1 ? 'reprovado' : 'reprovados'}</Badge>
+          : <span className="text-sm text-muted-foreground">Nenhum</span>
+      ),
+    }] : []),
     {
       key: 'actions',
       label: 'Ações',
@@ -328,23 +344,13 @@ export default function AvaliacoesPage() {
       render: (_, row) => (
         <div className="flex items-center justify-end gap-2">
           <button
-            onClick={() => openGradesModal(row)}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-accent hover:bg-accent/10 transition-colors"
-            title="Lançar Notas"
-          >
-            <Award className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => openEdit(row)}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-primary hover:bg-primary/10 transition-colors"
-            title="Editar"
-          >
-            <Pencil className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => handleDelete(row.id)}
+            onClick={(event) => {
+              event.stopPropagation();
+              handleDelete(row.id);
+            }}
             className="p-1.5 rounded-lg text-gray-500 hover:text-danger hover:bg-red-50 transition-colors"
             title="Excluir"
+            aria-label={`Excluir ${row.title}`}
           >
             <Trash2 className="w-4 h-4" />
           </button>
@@ -363,7 +369,7 @@ export default function AvaliacoesPage() {
       </Card>
 
       {/* Filtros */}
-      <FilterPanel title="Filtrar avaliações" count={`${filteredAssessments.length} ${filteredAssessments.length === 1 ? 'avaliação' : 'avaliações'}`} onClear={() => { setActiveTab('todas'); setClassFilter(''); setSubjectFilter(''); setTypeFilter(''); }} contentClassName="md:grid-cols-3">
+      <FilterPanel title="Filtrar avaliações" count={`${filteredAssessments.length} ${filteredAssessments.length === 1 ? 'avaliação' : 'avaliações'}`} onClear={() => { setClassFilter(''); setSubjectFilter(''); setTypeFilter(''); }} contentClassName="md:grid-cols-3">
           <Select
             label="Turma"
             value={classFilter}
@@ -391,17 +397,21 @@ export default function AvaliacoesPage() {
           data={filteredAssessments}
           loading={loading}
           emptyMessage="Nenhuma avaliação encontrada"
+          onRowClick={openGradesModal}
+          selectedRowId={currentAssessment?.id ?? null}
+          rowInteractionClassName="hover:bg-primary/5 active:bg-primary/10"
+          selectedRowClassName="bg-primary/10 hover:bg-primary/10"
         />
       </Card>
 
-      {/* Modal Criar/Editar */}
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
+      {/* Drawer de criação e edição */}
+      <Drawer
+        isOpen={assessmentDrawerOpen}
+        onClose={() => setAssessmentDrawerOpen(false)}
         title={editingAssessment ? 'Editar Avaliação' : 'Nova Avaliação'}
         footer={
           <div className="flex justify-end gap-3">
-            <Button variant="ghost" onClick={() => setModalOpen(false)}>
+            <Button variant="ghost" onClick={() => setAssessmentDrawerOpen(false)}>
               Cancelar
             </Button>
             <Button onClick={handleSave}>{editingAssessment ? 'Salvar' : 'Criar'}</Button>
@@ -447,7 +457,7 @@ export default function AvaliacoesPage() {
               required
             />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <Input
               label="Peso"
               type="number"
@@ -471,7 +481,7 @@ export default function AvaliacoesPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Descrição</label>
+            <label className="block text-sm font-medium text-foreground mb-1.5">Descrição</label>
             <textarea
               className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring/50"
               rows={3}
@@ -480,37 +490,51 @@ export default function AvaliacoesPage() {
             />
           </div>
         </div>
-      </Modal>
+      </Drawer>
 
-      {/* Modal Lançar Notas */}
-      <Modal
-        isOpen={gradesModalOpen}
-        onClose={() => setGradesModalOpen(false)}
+      {/* Drawer para lançamento de notas */}
+      <Drawer
+        isOpen={gradesDrawerOpen}
+        onClose={() => setGradesDrawerOpen(false)}
         title="Lançar Notas"
-        size="xl"
-        footer={
-          <div className="flex items-center justify-between w-full">
-            <div className="text-sm text-gray-600">
-              Média da turma:{' '}
-              <span className="font-bold text-gray-900">{classAverage}</span>
-            </div>
-            <div className="flex gap-3">
-              <Button variant="ghost" onClick={() => setGradesModalOpen(false)}>
-                Cancelar
-              </Button>
-              <Button onClick={handleSaveGrades} loading={savingGrades}>
-                Salvar Notas
-              </Button>
-            </div>
-          </div>
-        }
+        desktopWidth="seventy"
+        headerActions={currentAssessment && (
+          <Button
+            variant="outline"
+            size="sm"
+            icon={Pencil}
+            onClick={() => {
+              openEdit(currentAssessment);
+              setGradesDrawerOpen(false);
+            }}
+            aria-label={`Editar avaliação ${currentAssessment.title}`}
+          >
+            <span className="hidden sm:inline">Editar avaliação</span>
+          </Button>
+        )}
       >
         {currentAssessment && (
-          <div className="mb-4 p-3 bg-gray-50 rounded-lg">
-            <p className="text-sm font-semibold text-gray-900">{currentAssessment.title}</p>
-            <p className="text-xs text-gray-500">
-              {currentAssessment.class_name} • {currentAssessment.subject_name} • Nota máxima: {currentAssessment.max_score}
-            </p>
+          <div className="mb-4 rounded-xl border border-border bg-muted/40 p-4">
+            <p className="text-sm font-semibold text-foreground">{currentAssessment.title}</p>
+            <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1 text-sm text-foreground">
+                <p className="font-medium">
+                  {currentAssessment.class_name} <span aria-hidden="true">•</span> {currentAssessment.subject_name} <span aria-hidden="true">•</span> Nota máxima: {currentAssessment.max_score}
+                </p>
+                <p className="text-muted-foreground">
+                  Média da turma:{' '}
+                  <span className="font-semibold text-foreground">{classAverage}</span>
+                </p>
+              </div>
+              <div className="flex justify-end gap-2 sm:shrink-0">
+                  <Button variant="ghost" onClick={() => setGradesDrawerOpen(false)}>
+                    Cancelar
+                  </Button>
+                  <Button onClick={handleSaveGrades} loading={savingGrades}>
+                    Salvar Notas
+                  </Button>
+              </div>
+            </div>
           </div>
         )}
         {gradesLoading ? (
@@ -518,17 +542,64 @@ export default function AvaliacoesPage() {
             <LoadingSpinner size="lg" />
           </div>
         ) : students.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+          <>
+          <div className="space-y-3 md:hidden">
+            {students.map((student) => (
+              <section key={student.id} className="space-y-4 rounded-xl border border-border bg-card p-4">
+                <h3 className="text-sm font-semibold text-foreground">{student.name}</h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="block text-sm font-medium text-foreground">
+                    Nota
+                    <input
+                      type="number"
+                      min={0}
+                      max={currentAssessment?.max_score || 10}
+                      step="0.1"
+                      className="mt-1 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm font-normal outline-none focus:border-ring focus:ring-1 focus:ring-ring/50"
+                      value={gradesMap[student.id]?.score ?? ''}
+                      onChange={(event) => updateGrade(student.id, 'score', event.target.value)}
+                      aria-label={`Nota de ${student.name}`}
+                    />
+                  </label>
+                  <label className="block text-sm font-medium text-foreground">
+                    Status
+                    <select
+                      className="mt-1 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm font-normal outline-none focus:border-ring focus:ring-1 focus:ring-ring/50"
+                      value={gradesMap[student.id]?.status || 'aprovado'}
+                      onChange={(event) => updateGrade(student.id, 'status', event.target.value)}
+                      aria-label={`Status da nota de ${student.name}`}
+                    >
+                      <option value="aprovado">Aprovado</option>
+                      <option value="reprovado">Reprovado</option>
+                      <option value="pendente">Pendente</option>
+                    </select>
+                  </label>
+                  <label className="block text-sm font-medium text-foreground sm:col-span-2">
+                    Feedback
+                    <input
+                      type="text"
+                      className="mt-1 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm font-normal outline-none focus:border-ring focus:ring-1 focus:ring-ring/50"
+                      placeholder="Feedback..."
+                      value={gradesMap[student.id]?.feedback || ''}
+                      onChange={(event) => updateGrade(student.id, 'feedback', event.target.value)}
+                      aria-label={`Feedback para ${student.name}`}
+                    />
+                  </label>
+                </div>
+              </section>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[620px] divide-y divide-border">
+              <thead className="bg-muted/50">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Aluno</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase w-28">Nota</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Feedback</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase w-32">Status</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">Aluno</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase w-28">Nota</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase">Feedback</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase w-32">Status</th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="divide-y divide-border bg-card">
                 {students.map((s) => (
                   <tr key={s.id}>
                     <td className="px-4 py-3 text-sm text-gray-900">{s.name}</td>
@@ -541,6 +612,7 @@ export default function AvaliacoesPage() {
                         className="w-full h-10 rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring/50"
                         value={gradesMap[s.id]?.score ?? ''}
                         onChange={(e) => updateGrade(s.id, 'score', e.target.value)}
+                        aria-label={`Nota de ${s.name}`}
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -550,6 +622,7 @@ export default function AvaliacoesPage() {
                         placeholder="Feedback..."
                         value={gradesMap[s.id]?.feedback || ''}
                         onChange={(e) => updateGrade(s.id, 'feedback', e.target.value)}
+                        aria-label={`Feedback para ${s.name}`}
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -557,6 +630,7 @@ export default function AvaliacoesPage() {
                         className="w-full h-10 rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring/50"
                         value={gradesMap[s.id]?.status || 'aprovado'}
                         onChange={(e) => updateGrade(s.id, 'status', e.target.value)}
+                        aria-label={`Status da nota de ${s.name}`}
                       >
                         <option value="aprovado">Aprovado</option>
                         <option value="reprovado">Reprovado</option>
@@ -568,10 +642,11 @@ export default function AvaliacoesPage() {
               </tbody>
             </table>
           </div>
+          </>
         ) : (
           <EmptyState title="Nenhum aluno" description="Esta turma não possui alunos matriculados." />
         )}
-      </Modal>
+      </Drawer>
     </div>
   );
 }

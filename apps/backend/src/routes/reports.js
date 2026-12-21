@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('../database/connection');
 const { auth } = require('../middleware/auth');
+const { latestGradeCondition } = require('../database/gradeQueries');
 
 const router = express.Router();
 
@@ -29,6 +30,7 @@ router.get('/grades', (req, res) => {
       JOIN assessments a ON g.assessment_id = a.id
       JOIN subjects sub ON a.subject_id = sub.id
       WHERE 1=1
+        AND ${latestGradeCondition('g')}
     `;
     const params = [];
     if (class_id) { sql += ' AND s.class_id = ?'; params.push(class_id); }
@@ -102,6 +104,7 @@ router.get('/performance', (req, res) => {
       JOIN assessments a ON g.assessment_id = a.id
       JOIN subjects sub ON a.subject_id = sub.id
       WHERE g.student_id = ?
+        AND ${latestGradeCondition('g')}
       ORDER BY sub.name, a.due_date
     `).all(student_id);
 
@@ -116,6 +119,7 @@ router.get('/performance', (req, res) => {
       SELECT AVG(g.score) as average
       FROM grades g
       WHERE g.student_id = ? AND g.score IS NOT NULL
+        AND ${latestGradeCondition('g')}
     `).get(student_id);
 
     res.json({

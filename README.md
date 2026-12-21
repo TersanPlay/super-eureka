@@ -76,6 +76,14 @@ scripts/         Scripts auxiliares do projeto
 
 Cada aplicativo mantém suas dependências no próprio workspace. O `package.json` e o `package-lock.json` da raiz coordenam instalação, comandos e dependências compartilhadas.
 
+### Aplicativos e pacotes
+
+- `apps/backend`: API Express, Socket.IO, autenticação, regras de negócio e persistência SQLite. Os comandos locais ficam em `apps/backend/package.json` e podem ser executados pelo workspace npm.
+- `apps/frontend`: interface Next.js com App Router. As rotas ficam em `src/app`, os componentes reutilizáveis em `src/components`, a autenticação em `src/contexts` e a integração HTTP em `src/lib`.
+- `packages/contracts`: pacote `@pj-02/contracts`, com valores de domínio compartilhados pelos aplicativos, como perfis de usuário e opções de cadastro. Regras que acessam o SQLite pertencem ao backend. Componentes React e estado da interface pertencem ao frontend.
+- `infra`: área para configurações de implantação, ambientes e serviços. A hospedagem e o pipeline ainda dependem da configuração do ambiente de destino.
+- `scripts`: automações que atendem ao repositório inteiro. Os comandos locais dos aplicativos ficam nos respectivos `package.json` e possuem atalhos na raiz.
+
 ## Requisitos
 
 - Node.js 20.9 ou superior.
@@ -189,6 +197,9 @@ O repositório ainda não declara uma licença. Até que ela seja definida, não
 
 - [Códigos de Recuperação Offline (CRO)](docs/cro-recuperacao-offline.md): fluxo, regras, segurança e interface.
 - [Plano de configuração da CRO](docs/plano-configuracao-cro.md): parâmetros centralizados e decisões de configuração.
-- [Análise do landing e do Glass UI](docs/analise-landing-glassui.md): avaliação da interface pública.
-- [Documentação de infraestrutura](infra/README.md).
-- [Documentação dos scripts auxiliares](scripts/README.md).
+- [Plano de gerenciamento de usuários](docs/plano-gerenciamento-usuarios.md): escopo e decisões da gestão de contas.
+- [Proteção de credenciais de professores](docs/plano-protecao-credenciais-professores.md): regras para preservar e alterar credenciais.
+- [Análise da landing page e do Glass UI](docs/analise-landing-glassui.md): avaliação da interface pública.
+- [Resumo da tarefa 7](docs/TASK7-RESUMO.md): registro resumido da implementação relacionada à CRO.
+
+Esta página é o único arquivo `README.md` do repositório. Consulte os documentos em `docs/` para detalhes funcionais e técnicos específicos.

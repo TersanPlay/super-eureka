@@ -5,7 +5,7 @@ import { EmptyState } from './EmptyState';
 import { LoadingSpinner } from './LoadingSpinner';
 import { FileX } from 'lucide-react';
 
-export function DataTable({ columns, data, onRowClick, emptyMessage = 'Nenhum registro encontrado', loading = false }) {
+export function DataTable({ columns, data, onRowClick, selectedRowId = null, rowInteractionClassName = 'hover:bg-gray-50 active:bg-gray-100', selectedRowClassName = 'bg-primary/10 hover:bg-primary/10', emptyMessage = 'Nenhum registro encontrado', loading = false }) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -45,7 +45,7 @@ export function DataTable({ columns, data, onRowClick, emptyMessage = 'Nenhum re
         <tbody className="bg-white divide-y divide-gray-200">
           {data.map((row, rowIndex) => (
             <tr
-              key={rowIndex}
+              key={row.id ?? rowIndex}
               onClick={() => onRowClick?.(row)}
               onKeyDown={(event) => {
                 if (!onRowClick || (event.key !== 'Enter' && event.key !== ' ')) return;
@@ -53,9 +53,11 @@ export function DataTable({ columns, data, onRowClick, emptyMessage = 'Nenhum re
                 onRowClick(row);
               }}
               tabIndex={onRowClick ? 0 : undefined}
+              aria-selected={onRowClick ? row.id === selectedRowId : undefined}
               className={classNames(
                 'transition-colors',
-                onRowClick && 'cursor-pointer hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary'
+                onRowClick && classNames('cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary', rowInteractionClassName),
+                onRowClick && row.id === selectedRowId && selectedRowClassName
               )}
             >
               {columns.map((col) => (

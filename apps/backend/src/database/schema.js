@@ -108,6 +108,79 @@ function initSchema() {
       graded_at TEXT
     );
 
+    CREATE INDEX IF NOT EXISTS idx_grades_student_assessment_latest
+      ON grades(student_id, assessment_id, graded_at DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_grades_assessment_student_latest
+      ON grades(assessment_id, student_id, graded_at DESC, id DESC);
+
+    -- Existing databases may contain legacy duplicate rows, so retain them and
+    -- enforce parent/status/score integrity for future writes with triggers.
+    CREATE TRIGGER IF NOT EXISTS grades_validate_insert
+    BEFORE INSERT ON grades
+    BEGIN
+      SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM students WHERE id = NEW.student_id)
+        THEN RAISE(ABORT, 'Aluno da nota não encontrado') END;
+      SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM assessments WHERE id = NEW.assessment_id)
+        THEN RAISE(ABORT, 'Avaliação da nota não encontrada') END;
+      SELECT CASE WHEN NEW.status IS NULL OR NEW.status NOT IN ('pendente', 'aprovado', 'reprovado')
+        THEN RAISE(ABORT, 'Situação da nota inválida') END;
+      SELECT CASE WHEN EXISTS (
+        SELECT 1 FROM assessments assessment
+        JOIN students student ON student.id = NEW.student_id
+        WHERE assessment.id = NEW.assessment_id
+          AND assessment.class_id IS NOT NULL
+          AND student.class_id != assessment.class_id
+      ) THEN RAISE(ABORT, 'Aluno não pertence à turma desta avaliação') END;
+      SELECT CASE WHEN EXISTS (
+        SELECT 1 FROM grades existing
+        WHERE existing.student_id = NEW.student_id AND existing.assessment_id = NEW.assessment_id
+      ) THEN RAISE(ABORT, 'Já existe uma nota para este aluno e avaliação') END;
+      SELECT CASE WHEN NEW.score IS NOT NULL AND (NEW.score < 0 OR NEW.score > (SELECT max_score FROM assessments WHERE id = NEW.assessment_id))
+        THEN RAISE(ABORT, 'Nota fora do intervalo permitido') END;
+      SELECT CASE WHEN NEW.score IS NULL AND NEW.status != 'pendente'
+        THEN RAISE(ABORT, 'Nota sem valor deve permanecer pendente') END;
+    END;
+
+    CREATE TRIGGER IF NOT EXISTS grades_validate_update
+    BEFORE UPDATE ON grades
+    BEGIN
+      SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM students WHERE id = NEW.student_id)
+        THEN RAISE(ABORT, 'Aluno da nota não encontrado') END;
+      SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM assessments WHERE id = NEW.assessment_id)
+        THEN RAISE(ABORT, 'Avaliação da nota não encontrada') END;
+      SELECT CASE WHEN NEW.status IS NULL OR NEW.status NOT IN ('pendente', 'aprovado', 'reprovado')
+        THEN RAISE(ABORT, 'Situação da nota inválida') END;
+      SELECT CASE WHEN EXISTS (
+        SELECT 1 FROM assessments assessment
+        JOIN students student ON student.id = NEW.student_id
+        WHERE assessment.id = NEW.assessment_id
+          AND assessment.class_id IS NOT NULL
+          AND student.class_id != assessment.class_id
+      ) THEN RAISE(ABORT, 'Aluno não pertence à turma desta avaliação') END;
+      SELECT CASE WHEN EXISTS (
+        SELECT 1 FROM grades existing
+        WHERE existing.student_id = NEW.student_id AND existing.assessment_id = NEW.assessment_id
+          AND existing.id != OLD.id
+          AND (NEW.student_id != OLD.student_id OR NEW.assessment_id != OLD.assessment_id)
+      ) THEN RAISE(ABORT, 'Já existe uma nota para este aluno e avaliação') END;
+      SELECT CASE WHEN NEW.score IS NOT NULL AND (NEW.score < 0 OR NEW.score > (SELECT max_score FROM assessments WHERE id = NEW.assessment_id))
+        THEN RAISE(ABORT, 'Nota fora do intervalo permitido') END;
+      SELECT CASE WHEN NEW.score IS NULL AND NEW.status != 'pendente'
+        THEN RAISE(ABORT, 'Nota sem valor deve permanecer pendente') END;
+    END;
+
+    CREATE TRIGGER IF NOT EXISTS grades_delete_with_student
+    AFTER DELETE ON students
+    BEGIN
+      DELETE FROM grades WHERE student_id = OLD.id;
+    END;
+
+    CREATE TRIGGER IF NOT EXISTS grades_delete_with_assessment
+    AFTER DELETE ON assessments
+    BEGIN
+      DELETE FROM grades WHERE assessment_id = OLD.id;
+    END;
+
     CREATE TABLE IF NOT EXISTS attendance (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       student_id INTEGER,
@@ -261,6 +334,7 @@ function initSchema() {
     }
   };
   ensureColumn('teachers', 'name', 'TEXT');
+  ensureColumn('assessments', 'completion_managed', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn('teachers', 'email', 'TEXT');
   ensureColumn('teachers', 'cpf', 'TEXT');
   ensureColumn('teachers', 'birth_date', 'TEXT');
